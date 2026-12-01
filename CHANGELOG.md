@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.3 - 2026-12-01
+
+- Update the template compiler to KSP 2.3.14, SnakeYAML Engine 3.2 and kotlinx.coroutines 1.11.0.
+
 ## 0.16.2 - 2026-11-27
 
 - Preserve generic type arguments (e.g. `kotlin.collections.List<kotlin.String>`) and recursively filter unsupported URL types (e.g. `List<MultipartFile>`) in `thimExtractExternalRoutes`, falling back to `<*>` for raw `Collection`/`List`/`Set` signatures so `-java-parameters` sibling modules always produce valid Kotlin route builders.

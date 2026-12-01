@@ -213,7 +213,7 @@ public final class ThimPlugin implements Plugin<Project> {
         project.getDependencies().add(runner.getName(), "com.google.devtools.ksp:symbol-processing-common-deps:" + KSP_VERSION);
         project.getDependencies().add(runner.getName(), "com.google.devtools.ksp:symbol-processing-api:" + KSP_VERSION);
         project.getDependencies().add(runner.getName(), "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN_VERSION);
-        project.getDependencies().add(runner.getName(), "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2");
+        project.getDependencies().add(runner.getName(), "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0");
 
         var processor = dependencyConfiguration(project, "thimProcessor");
         project.getDependencies().add(processor.getName(), "no.beint.thim:compiler:" + version);
