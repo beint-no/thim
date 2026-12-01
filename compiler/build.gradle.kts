@@ -9,7 +9,7 @@ kotlin {
 
 dependencies {
     implementation("com.google.devtools.ksp:symbol-processing-api:${providers.gradleProperty("kspVersion").get()}")
-    implementation("org.snakeyaml:snakeyaml-engine:3.1.1")
+    implementation("org.snakeyaml:snakeyaml-engine:3.2")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation(kotlin("test-junit5"))
