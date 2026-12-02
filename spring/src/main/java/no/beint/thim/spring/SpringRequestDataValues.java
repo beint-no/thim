@@ -8,14 +8,19 @@ import org.springframework.web.servlet.resource.ResourceUrlProvider;
 import org.springframework.web.servlet.resource.ResourceUrlProviderExposingInterceptor;
 import org.springframework.web.servlet.support.RequestDataValueProcessor;
 
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 final class SpringRequestDataValues implements RequestDataValues {
+    private static volatile CachedLookupFilter cachedLookupFilter;
+
     private final HttpServletRequest request;
     private final HttpServletResponse response;
     private final RequestDataValueProcessor processor;
     private final ResourceUrlProvider resourceUrlProvider;
+    private final LookupFilter lookupFilter;
     private final boolean lookupPathIsWithinApplication;
     private final String contextPath;
     private final String contextPathSlash;
@@ -39,6 +44,7 @@ final class SpringRequestDataValues implements RequestDataValues {
         this.response = Objects.requireNonNull(response);
         this.processor = processor;
         this.resourceUrlProvider = resourceUrlProvider;
+        this.lookupFilter = resourceUrlProvider == null ? null : lookupFilter(resourceUrlProvider);
         this.lookupPathIsWithinApplication = lookupPathIsWithinApplication(request);
         this.contextPath = Objects.requireNonNullElse(request.getContextPath(), "");
         this.contextPathSlash = this.contextPath + "/";
@@ -65,13 +71,107 @@ final class SpringRequestDataValues implements RequestDataValues {
     }
 
     private String resolveApplicationUrl(String url) {
+        var pathStart = contextPath.length();
         var pathEnd = url.length();
         var queryIndex = url.indexOf('?');
         if (queryIndex >= 0) pathEnd = queryIndex;
         var fragmentIndex = url.indexOf('#');
         if (fragmentIndex >= 0) pathEnd = Math.min(pathEnd, fragmentIndex);
-        var resolved = resourceUrlProvider.getForLookupPath(url.substring(contextPath.length(), pathEnd));
+        if (lookupFilter != null && !lookupFilter.mightMatch(url, pathStart, pathEnd)) {
+            return null;
+        }
+        var resolved = resourceUrlProvider.getForLookupPath(url.substring(pathStart, pathEnd));
         return resolved == null ? null : contextPath + resolved + url.substring(pathEnd);
+    }
+
+    static LookupFilter lookupFilter(ResourceUrlProvider provider) {
+        var patterns = provider.getHandlerMap().keySet();
+        var cached = cachedLookupFilter;
+        if (cached != null && cached.provider == provider && cached.patterns.equals(patterns)) {
+            return cached.filter;
+        }
+        var snapshot = Set.copyOf(patterns);
+        var filter = LookupFilter.compile(snapshot);
+        cachedLookupFilter = new CachedLookupFilter(provider, snapshot, filter);
+        return filter;
+    }
+
+    private record CachedLookupFilter(
+            ResourceUrlProvider provider,
+            Set<String> patterns,
+            LookupFilter filter
+    ) {}
+
+    static final class LookupFilter {
+        private static final LookupFilter MATCH_ALL = new LookupFilter(true, new String[0], new String[0], new String[0]);
+        private static final LookupFilter MATCH_NONE = new LookupFilter(false, new String[0], new String[0], new String[0]);
+
+        private final boolean matchAll;
+        private final String[] dirPrefixes;
+        private final String[] rawPrefixes;
+        private final String[] exactPaths;
+
+        private LookupFilter(boolean matchAll, String[] dirPrefixes, String[] rawPrefixes, String[] exactPaths) {
+            this.matchAll = matchAll;
+            this.dirPrefixes = dirPrefixes;
+            this.rawPrefixes = rawPrefixes;
+            this.exactPaths = exactPaths;
+        }
+
+        static LookupFilter compile(Set<String> patterns) {
+            if (patterns.isEmpty()) return MATCH_NONE;
+            var dirPrefixes = new ArrayList<String>();
+            var rawPrefixes = new ArrayList<String>();
+            var exactPaths = new ArrayList<String>();
+            for (var pattern : patterns) {
+                if (pattern == null || !pattern.startsWith("/")) return MATCH_ALL;
+                var wild = firstWildcard(pattern);
+                if (wild < 0) {
+                    exactPaths.add(pattern);
+                } else if (wild <= 1) {
+                    return MATCH_ALL;
+                } else {
+                    var prefix = pattern.substring(0, wild);
+                    if (prefix.endsWith("/")) {
+                        dirPrefixes.add(prefix);
+                    } else {
+                        rawPrefixes.add(prefix);
+                    }
+                }
+            }
+            return new LookupFilter(
+                    false,
+                    dirPrefixes.toArray(String[]::new),
+                    rawPrefixes.toArray(String[]::new),
+                    exactPaths.toArray(String[]::new)
+            );
+        }
+
+        private static int firstWildcard(String pattern) {
+            for (var i = 0; i < pattern.length(); i++) {
+                var c = pattern.charAt(i);
+                if (c == '*' || c == '?' || c == '{') return i;
+            }
+            return -1;
+        }
+
+        boolean mightMatch(String url, int start, int end) {
+            if (matchAll) return true;
+            var len = end - start;
+            for (var prefix : dirPrefixes) {
+                var plen = prefix.length();
+                if (len >= plen && url.regionMatches(true, start, prefix, 0, plen)) return true;
+                if (len == plen - 1 && url.regionMatches(true, start, prefix, 0, plen - 1)) return true;
+            }
+            for (var prefix : rawPrefixes) {
+                var plen = prefix.length();
+                if (len >= plen && url.regionMatches(true, start, prefix, 0, plen)) return true;
+            }
+            for (var exact : exactPaths) {
+                if (len == exact.length() && url.regionMatches(true, start, exact, 0, len)) return true;
+            }
+            return false;
+        }
     }
 
     // Mirrors UrlPathHelper, which skips servlet path determination for these mappings.

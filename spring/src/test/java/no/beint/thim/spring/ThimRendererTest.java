@@ -232,6 +232,37 @@ class ThimRendererTest {
     }
 
     @Test
+    void skipsResourceUrlProviderLookupForNonMatchingApplicationUrls() throws Exception {
+        var provider = new ResourceUrlProvider();
+        var handler = new ResourceHttpRequestHandler();
+        handler.setLocations(List.of(new ClassPathResource("static/")));
+        handler.afterPropertiesSet();
+        provider.setHandlerMap(Map.of(
+                "/assets/**", handler,
+                "/bedri/**", handler,
+                "/apple-touch-icon*.png", handler,
+                "/favicon.ico", handler
+        ));
+
+        var filter = SpringRequestDataValues.lookupFilter(provider);
+        // Non-matching application links (including prefix-adjacent /bedrift/...) must short-circuit.
+        assertFalse(filter.mightMatch("/app/invoices/42", 4, "/app/invoices/42".length()));
+        assertFalse(filter.mightMatch("/app/bedrift/999999999?tab=roles", 4, "/app/bedrift/999999999".length()));
+        assertFalse(filter.mightMatch("/app/favicon.icon", 4, "/app/favicon.icon".length()));
+
+        // Matching directory prefix, directory root, partial filename prefix, and exact path must delegate.
+        assertTrue(filter.mightMatch("/app/assets/app.js", 4, "/app/assets/app.js".length()));
+        assertTrue(filter.mightMatch("/app/bedri", 4, "/app/bedri".length()));
+        assertTrue(filter.mightMatch("/app/apple-touch-icon-180.png", 4, "/app/apple-touch-icon-180.png".length()));
+        assertTrue(filter.mightMatch("/app/favicon.ico", 4, "/app/favicon.ico".length()));
+
+        // A root wildcard handler disables short-circuiting and delegates every application URL.
+        provider.setHandlerMap(Map.of("/**", handler));
+        var wildcardFilter = SpringRequestDataValues.lookupFilter(provider);
+        assertTrue(wildcardFilter.mightMatch("/app/invoices/42", 4, "/app/invoices/42".length()));
+    }
+
+    @Test
     void resolvesWithinTheServletPathOfAPathMapping() throws Exception {
         var request = new MockHttpServletRequest();
         request.setContextPath("/app");
