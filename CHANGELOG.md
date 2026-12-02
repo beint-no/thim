@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.4 - 2026-12-02
+
+- Short-circuit `SpringRequestDataValues.resolveApplicationUrl` against cached literal static handler prefixes before calling `ResourceUrlProvider.getForLookupPath`, avoiding per-link `AntPathMatcher` tokenization on non-static application URLs.
+
 ## 0.16.3 - 2026-12-01
 
 - Update the template compiler to KSP 2.3.14, SnakeYAML Engine 3.2 and kotlinx.coroutines 1.11.0.
