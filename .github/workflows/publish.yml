@@ -1,4 +1,4 @@
-name: Publish release
+name: Publish to Maven Central
 
 on:
   push:
@@ -10,21 +10,12 @@ on:
         description: Existing release tag to publish
         required: true
         type: string
-      registry:
-        description: Package registry
-        required: true
-        default: central
-        type: choice
-        options:
-          - central
-          - github
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: thim-release-publish
+  group: maven-central-publish
   cancel-in-progress: false
 
 jobs:
@@ -63,11 +54,4 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REGISTRY: ${{ inputs.registry || 'central' }}
-        run: |
-          case "$REGISTRY" in
-            central) ./gradlew clean build publishAndReleaseToMavenCentral ;;
-            github) ./gradlew clean build publishAllPublicationsToGitHubPackagesRepository ;;
-            *) exit 1 ;;
-          esac
+        run: ./gradlew clean build publishAndReleaseToMavenCentral
