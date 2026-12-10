@@ -198,6 +198,21 @@ components fail the build under `failOnUnusedFragments`. Definitions are current
 local to one rendering module; this release does not introduce cross-jar component
 linking, scoped CSS, automatic asset loading, or client hydration.
 
+## Markup rules
+
+Styling lives in stylesheets and behaviour in script files. These rules always fail the build and have no setting, so a page can be served under a strict Content-Security-Policy and markup cannot bypass a design token:
+
+| Code | Rule |
+|---|---|
+| `THIM-INLINE-STYLE` | A `style` attribute may only set custom properties: `style="--progress: 40%"`. |
+| `THIM-STYLE-ELEMENT` | No `<style>` elements. Link a stylesheet with `th:href="@{...}"`. |
+| `THIM-INLINE-HANDLER` | No `on*` or `hx-on:*` attributes and no `javascript:` URLs. Attach listeners from a script file. |
+| `THIM-INLINE-SCRIPT` | A `<script>` needs `src` or `th:src`. Blocks with a data `type`, such as `application/json`, are allowed. |
+
+First-party CSS may not use `!important`; order the rule with `@layer` instead.
+
+Templates under `templates/email/` are email documents. Mail clients ignore stylesheets, so they may carry `style` attributes and `<style>` elements. They may still not carry script.
+
 ## CSS usage and ID references
 
 First-party CSS under `src/main/resources/static` is checked for dead class selectors, dead `#id` selectors, and unused custom properties (`--*`) by default. The root `thimCssUsageCheck` task aggregates HTML, Java, Kotlin, JavaScript and TypeScript production sources from every module in the Gradle build, so a stylesheet can be consumed by sibling modules without extra configuration. Vendor stylesheets and `node_modules` are not treated as application-owned CSS. Literal names and statically visible dynamic prefixes such as `r-chart-$index` count as usage; third-party custom property prefixes (`--wa-`, `--sl-`, `--adyen-`, `--tw-`, `--bs-`) are ignored by default and configurable via `ignoredCssVariablePrefixes`.

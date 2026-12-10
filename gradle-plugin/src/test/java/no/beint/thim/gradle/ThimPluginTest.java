@@ -208,6 +208,20 @@ class ThimPluginTest {
     }
 
     @Test
+    void importantDeclarationsAreLocatedOutsideCommentsAndStrings() {
+        var lines = ThimCssUsageCheck.importantLines("""
+                /* not this !important */
+                .a { content: "!important"; }
+                .b { display: none !important; }
+                .c {
+                    color: red ! IMPORTANT;
+                }
+                """);
+
+        assertEquals(List.of(3, 5), lines);
+    }
+
+    @Test
     void cssParserUnescapesVariantsAndIgnoresCommentsAndStrings() {
         var classes = ThimCssUsageCheck.classNames("""
                 /* .commented */

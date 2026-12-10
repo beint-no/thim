@@ -82,6 +82,13 @@ private class ThimProcessor(
         try {
             validateConfiguration()
             val parsed = parsedTemplates()
+            val markupRules = MarkupRules()
+            parsed.forEach { (name, nodes) -> markupRules.check(name, nodes) }
+            if (markupRules.problems.isNotEmpty()) {
+                markupRules.problems.forEach(logger::error)
+                completed = true
+                return emptyList()
+            }
             val expander = FragmentExpander(parsed)
             val templates = typedTemplates(resolver, parsed).map { template ->
                 template.copy(nodes = expander.expand(template.name, template.nodes))
