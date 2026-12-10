@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 - 2026-12-10
+
+- `failOnUnstyledCss` now defaults to `true`, like every other Thim check. A module with class tokens that have no CSS sets `failOnUnstyledCss.set(false)`.
+
 ## 0.16.4 - 2026-12-02
 
 - Short-circuit `SpringRequestDataValues.resolveApplicationUrl` against cached literal static handler prefixes before calling `ResourceUrlProvider.getForLookupPath`, avoiding per-link `AntPathMatcher` tokenization on non-static application URLs.
