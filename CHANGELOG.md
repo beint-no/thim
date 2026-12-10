@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 - 2026-12-10
+
+Five rules that always fail the build and have no setting:
+
+- `THIM-INLINE-STYLE`: a `style` attribute may only set custom properties (`style="--progress: 40%"`).
+- `THIM-STYLE-ELEMENT`: no `<style>` elements in templates.
+- `THIM-INLINE-HANDLER`: no `on*`, `hx-on:*` or `javascript:` attributes.
+- `THIM-INLINE-SCRIPT`: a `<script>` needs `src` unless its `type` is a data type such as `application/json`.
+- `thimCssUsageCheck` rejects `!important` in first-party CSS.
+
+Templates under `templates/email/` are email documents and may carry `style` attributes and `<style>` elements.
+
 ## 0.17.0 - 2026-12-10
 
 - `failOnUnstyledCss` now defaults to `true`, like every other Thim check. A module with class tokens that have no CSS sets `failOnUnstyledCss.set(false)`.

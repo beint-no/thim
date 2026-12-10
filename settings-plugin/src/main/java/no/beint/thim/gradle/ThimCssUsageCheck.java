@@ -105,9 +105,14 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
         var defaultIgnoredVarPrefixes = getIgnoredCssVariablePrefixes().get();
         var checkVariablesGlobally = getFailOnUnusedCssVariables().get();
 
+        var importantDeclarations = new ArrayList<String>();
         for (var file : cssFiles) {
             var relative = relativePath(root, file.toPath());
-            var parsed = parseCss(Files.readString(file.toPath(), StandardCharsets.UTF_8));
+            var source = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            for (var line : importantLines(source)) {
+                importantDeclarations.add(relative + ":" + line);
+            }
+            var parsed = parseCss(source);
             for (var name : parsed.classes()) {
                 classDefinitions.computeIfAbsent(name, ignored -> new TreeSet<>()).add(relative);
             }
@@ -196,8 +201,15 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
                 unstyledClasses
         );
 
-        if (!unusedClasses.isEmpty() || !unusedIds.isEmpty() || !unusedVariables.isEmpty() || !unstyledClasses.isEmpty()) {
+        if (!unusedClasses.isEmpty() || !unusedIds.isEmpty() || !unusedVariables.isEmpty() || !unstyledClasses.isEmpty()
+                || !importantDeclarations.isEmpty()) {
             var message = new StringBuilder();
+            if (!importantDeclarations.isEmpty()) {
+                message.append("!important in first-party CSS (order the rule with @layer instead):\n");
+                for (var declaration : importantDeclarations) {
+                    message.append(" - ").append(declaration).append('\n');
+                }
+            }
             if (!unusedClasses.isEmpty()) {
                 message.append("Unused first-party CSS classes:\n");
                 for (var name : unusedClasses) {
@@ -867,6 +879,39 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     private static String stripLeadingCssTrivia(String text) {
         var index = skipCssTrivia(text, 0, text.length());
         return text.substring(index);
+    }
+
+    static List<Integer> importantLines(String css) {
+        var lines = new ArrayList<Integer>();
+        var line = 1;
+        Character quote = null;
+        var index = 0;
+        while (index < css.length()) {
+            var ch = css.charAt(index);
+            if (ch == '\n') line++;
+            if (quote != null) {
+                if (ch == '\\') index++;
+                else if (ch == quote) quote = null;
+                index++;
+            } else if (css.startsWith("/*", index)) {
+                var end = css.indexOf("*/", index + 2);
+                var stop = end < 0 ? css.length() : end + 2;
+                for (var position = index + 1; position < stop; position++) {
+                    if (css.charAt(position) == '\n') line++;
+                }
+                index = stop;
+            } else {
+                if (ch == '"' || ch == '\'') {
+                    quote = ch;
+                } else if (ch == '!') {
+                    var next = index + 1;
+                    while (next < css.length() && Character.isWhitespace(css.charAt(next))) next++;
+                    if (css.regionMatches(true, next, "important", 0, 9)) lines.add(line);
+                }
+                index++;
+            }
+        }
+        return lines;
     }
 
     private static String stripCssComments(String text) {
