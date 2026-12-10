@@ -357,7 +357,6 @@ class ThimPluginTest {
                     id 'no.beint.thim'
                 }
                 thim {
-                    failOnUnstyledCss.set(true)
                     externalCss.from(file('generated/tailwind.css'))
                 }
                 tasks.matching { it.name == 'compileThim' }.configureEach { enabled = false }
@@ -368,6 +367,7 @@ class ThimPluginTest {
                     id 'no.beint.thim'
                 }
                 thim {
+                    failOnUnstyledCss.set(false)
                     checkedCssClassPrefixes.set(['r-'])
                 }
                 tasks.matching { it.name == 'compileThim' }.configureEach { enabled = false }

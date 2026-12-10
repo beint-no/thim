@@ -214,7 +214,7 @@ thim {
 }
 ```
 
-Modules can also enable the reverse CSS check to catch unstyled static HTML `class="..."` tokens against first-party CSS, optional `externalCss` files (such as generated Tailwind output), and `runtimeCssClasses`. Set `failOnUnstyledCss.set(true)` to require every static HTML class token in that module to exist in CSS, or `checkedCssClassPrefixes.set(listOf("r-"))` to enforce specific prefixes without affecting sibling modules.
+The reverse check requires every static HTML `class="..."` token in a module to exist in first-party CSS, optional `externalCss` files (such as generated Tailwind output), or `runtimeCssClasses`. A module that cannot meet that yet sets `failOnUnstyledCss.set(false)` and may still enforce specific prefixes with `checkedCssClassPrefixes.set(listOf("r-"))`.
 
 The root `thimIdReferenceCheck` task (also wired into `check` and `thimCheck`, gated by `failOnBrokenIdReferences`, default `true`) validates static `#id` references across all templates (including partials) and first-party JavaScript — covering `hx-target`, `hx-include`, `hx-indicator`, `hx-status:*="target:#id"`, `popovertarget`, `document.getElementById("id")`, and `querySelector("#id")` — against declared IDs across the build (`id`, `th:field`, `th:id`, JS `.id` / `setAttribute('id', ...)`, and `runtimeIds`).
 

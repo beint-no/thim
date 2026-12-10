@@ -76,7 +76,7 @@ public final class ThimPlugin implements Plugin<Project> {
         extension.getFailOnUnusedCssVariables().convention(true);
         extension.getIgnoredCssVariablePrefixes().convention(ThimCssUsageCheck.DEFAULT_IGNORED_CSS_VARIABLE_PREFIXES);
         extension.getCheckedCssClassPrefixes().convention(java.util.List.of());
-        extension.getFailOnUnstyledCss().convention(false);
+        extension.getFailOnUnstyledCss().convention(true);
         extension.getFailOnBrokenIdReferences().convention(true);
 
         ThimUsagePlugin.configureCss(project, extension);
