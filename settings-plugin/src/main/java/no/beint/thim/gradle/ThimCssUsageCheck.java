@@ -42,7 +42,7 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
             "html", "htm", "java", "kt", "kts", "js", "jsx", "mjs", "cjs", "ts", "tsx"
     );
     private static final Set<String> DECLARATION_ONLY_AT_RULES = Set.of(
-            "@font-face", "@page", "@counter-style", "@font-palette-values", "@position-try"
+            "@font-face", "@page", "@counter-style", "@font-palette-values", "@position-try", "@view-transition"
     );
 
     @InputFiles

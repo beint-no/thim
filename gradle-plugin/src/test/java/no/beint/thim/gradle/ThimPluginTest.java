@@ -654,6 +654,41 @@ class ThimPluginTest {
         );
     }
 
+    @Test
+    void cssUsageAllowsModernCss2026Syntax() throws IOException {
+        var project = dependencyProject("modern-css", """
+                id 'java'
+                id 'no.beint.thim'
+                """);
+        write(project.resolve("src/main/resources/static/app.css"), """
+                @view-transition { navigation: auto; }
+                :root { --accent: #2e6ee8; }
+                .chips {
+                    display: flex;
+                    flex-wrap: wrap;
+                    flex-wrap: balance;
+                    color: contrast-color(var(--accent));
+                    row-rule: 1px solid currentColor;
+                }
+                .chips a:navigation-source { view-transition-name: chip-title; }
+                @supports named-feature(single-axis-scroll-container) {
+                    .chips { overflow: auto clip; }
+                }
+                @media (width > 40rem) {
+                    .chips { color: revert-rule; }
+                }
+                """);
+        write(project.resolve("src/main/resources/templates/home.html"), "<div class=\"chips\"><a href=\"/\">Go</a></div>\n");
+
+        var result = GradleRunner.create()
+                .withProjectDir(project.toFile())
+                .withArguments("check", "--stacktrace")
+                .withPluginClasspath()
+                .build();
+
+        assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"));
+    }
+
     private Path project(String name, String thimConfiguration) throws IOException {
         var project = temporaryDirectory.resolve(name);
         write(project.resolve("settings.gradle"), "plugins { id 'no.beint.thim.settings' }\nrootProject.name = '" + name + "'\n");
