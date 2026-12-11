@@ -1596,8 +1596,9 @@ internal class RendererGenerator(
             setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
         val booleanAttributes = setOf(
             "allowfullscreen", "async", "autofocus", "autoplay", "checked", "controls", "default", "defer",
-            "disabled", "formnovalidate", "hidden", "inert", "ismap", "itemscope", "loop", "multiple",
-            "muted", "nomodule", "novalidate", "open", "playsinline", "readonly", "required", "reversed", "selected",
+            "disabled", "drawable", "focusgroupstart", "formnovalidate", "hidden", "inert", "ismap", "itemscope",
+            "loop", "multiple", "muted", "nomodule", "novalidate", "open", "playsinline", "readonly", "required",
+            "reversed", "selected",
         )
         val controlAttributes = setOf(
             "th:text",
