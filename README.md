@@ -417,6 +417,4 @@ Sources are loaded before measurement. Parsing covers every HTML file; fragment 
 without fragment declarations, since the benchmark does not resolve page models. `elements` controls only
 the synthetic fixture. These measurements describe compiler phases, not total application build time.
 
-See [the September 2026 performance audit](PERFORMANCE_AUDIT.md) for measured improvements and follow-up opportunities.
-
 See [DESIGN.md](DESIGN.md) for the architecture.
