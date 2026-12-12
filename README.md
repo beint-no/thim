@@ -57,7 +57,7 @@ pluginManagement {
 }
 
 plugins {
-    id("no.beint.thim.settings") version "0.19.1"
+    id("no.beint.thim.settings") version "0.19.2"
 }
 ```
 
@@ -79,7 +79,7 @@ plugins {
 }
 ```
 
-The plugin supplies the dependency-free runtime and the build-time compiler, and tracks templates and messages as compilation inputs. When the Spring Boot plugin is present it also adds the Spring MVC adapter automatically, regardless of plugin application order. Plain Spring applications can opt in explicitly with `implementation("no.beint.thim:spring:0.19.1")`. Compiled template jars publish their registries through Java's service loader, so templates can live in any application module.
+The plugin supplies the dependency-free runtime and the build-time compiler, and tracks templates and messages as compilation inputs. When the Spring Boot plugin is present it also adds the Spring MVC adapter automatically, regardless of plugin application order. Plain Spring applications can opt in explicitly with `implementation("no.beint.thim:spring:0.19.2")`. Compiled template jars publish their registries through Java's service loader, so templates can live in any application module.
 
 ```kotlin
 thim {
@@ -433,15 +433,8 @@ Missing models, properties, messages and routes; unsafe nullable access; malform
 
 ## Performance tests
 
-The `benchmark` module renders compiled inbox, catalog, and mostly-static pages, plus the `HtmlOutput` hot paths. `./gradlew build` runs the JUnit suite: it checks output, measures median nanoseconds per render after warmup, and fails if a case is slower than the committed ceiling in `benchmark/src/test/resources/render-baselines.properties`. The ceilings leave about 50× slack, so only a real regression fails them on a busy runner. Comparisons between two timings, such as component against inline HTML or 1 against 50 catalog items, are too noisy on shared CI runners to assert on; run them with JMH.
-
-Ceilings are intentionally loose so CI noise does not fail the build. Tighten them after a real improvement. Print the measured times with:
-
-```shell
-./gradlew :benchmark:test --info
-```
-
-For a longer local run that is better at guiding speed work:
+`./gradlew build` verifies rendered HTML, escaping, UTF-8 encoding and buffer reuse without timing assertions.
+Use JMH to measure rendering speed, compare one and 50 catalog items, or profile the compiler.
 
 ```shell
 ./gradlew :benchmark:jmh
@@ -452,7 +445,7 @@ Its default fixtures contain 100 and 1,000 fragment calls. To measure an applica
 
 ```shell
 ./gradlew :benchmark:jmhJar
-java -jar benchmark/build/libs/benchmark-0.19.1-jmh.jar TemplateCompilerBenchmark \
+java -jar benchmark/build/libs/benchmark-0.19.2-jmh.jar TemplateCompilerBenchmark \
   -p templatesDirectory=/absolute/path/to/src/main/resources/templates -p elements=100 \
   -f 2 -prof gc
 ```
