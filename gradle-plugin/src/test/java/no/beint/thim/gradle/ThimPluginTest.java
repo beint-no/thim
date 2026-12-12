@@ -69,6 +69,26 @@ class ThimPluginTest {
     }
 
     @Test
+    void iconFilesUseTheIconClass() throws IOException {
+        var project = dependencyProject("icon-css", """
+                id 'java'
+                id 'no.beint.thim'
+                """);
+        write(project.resolve("src/main/resources/static/app.css"), ".icon { width: 1em; }\n.dead { color: red; }\n");
+        write(project.resolve("src/main/resources/templates/home.html"), "<div></div>\n");
+        write(project.resolve("src/main/resources/templates/icons/check.svg"), "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8z\"/></svg>\n");
+
+        var result = GradleRunner.create()
+                .withProjectDir(project.toFile())
+                .withArguments("thimCssUsageCheck", "--stacktrace")
+                .withPluginClasspath()
+                .buildAndFail();
+
+        assertTrue(result.getOutput().contains("dead (src/main/resources/static/app.css)"), result.getOutput());
+        assertFalse(result.getOutput().contains("icon (src/main/resources/static/app.css)"), result.getOutput());
+    }
+
+    @Test
     void checkFailsOnUnusedCssByDefault() throws IOException {
         var project = dependencyProject("dead-css", """
                 id 'java'
