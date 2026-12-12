@@ -66,7 +66,7 @@ class ComponentCompilationTest {
         for (var icon : new String[]{"check", "star", "arrow-up"}) {
             write(project.resolve("src/main/resources/templates/icons/" + icon + ".svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>\n");
         }
-        var runner = runner(project).withArguments("compileJava", "thimIconUsageCheck", "--stacktrace");
+        var runner = runner(project).withArguments("compileJava", "thimIconUsageCheck", "--no-watch-fs", "--stacktrace");
         var failure = runner.buildAndFail().getOutput();
         assertTrue(failure.contains("THIM-ICON-UNUSED sample.Icon: no template draws [arrow-up]"), failure);
         try (var files = Files.walk(project.resolve("build/generated/thim/main/java"))) {
