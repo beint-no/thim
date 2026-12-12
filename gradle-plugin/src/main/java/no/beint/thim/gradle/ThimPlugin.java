@@ -36,6 +36,7 @@ public final class ThimPlugin implements Plugin<Project> {
     private static final String KSP_VERSION = TOOL_VERSIONS.getProperty("ksp");
     private static final String KOTLIN_VERSION = TOOL_VERSIONS.getProperty("kotlin");
     private static final String MESSAGE_USAGE_TASK = "thimMessageUsageCheck";
+    private static final String ICON_USAGE_TASK = "thimIconUsageCheck";
     private static final String CSS_USAGE_TASK = "thimCssUsageCheck";
     private static final String ID_REFERENCE_TASK = "thimIdReferenceCheck";
     private static final Spec<ComponentIdentifier> PROJECT_COMPONENT_ONLY =
@@ -179,13 +180,14 @@ public final class ThimPlugin implements Plugin<Project> {
                     return paths;
                 }))));
         var messageUsageCheck = ":" + MESSAGE_USAGE_TASK;
+        var iconUsageCheck = ":" + ICON_USAGE_TASK;
         project.getTasks().register("thimCheck", task -> {
             task.setGroup("verification");
             task.setDescription("Validates Thim templates with the production compiler");
-            task.dependsOn(kspKotlinTasks, messageUsageCheck, cssUsageCheck, idReferenceCheck);
+            task.dependsOn(kspKotlinTasks, messageUsageCheck, iconUsageCheck, cssUsageCheck, idReferenceCheck);
         });
         project.getTasks().named(LifecycleBasePlugin.CHECK_TASK_NAME).configure(task ->
-                task.dependsOn(messageUsageCheck, cssUsageCheck, idReferenceCheck));
+                task.dependsOn(messageUsageCheck, iconUsageCheck, cssUsageCheck, idReferenceCheck));
 
         var generatedResources = project.getLayout().getBuildDirectory().dir("generated/ksp/main/resources");
         project.getTasks().matching(task -> task.getName().equals("bootRun")).configureEach(task -> {
@@ -230,14 +232,15 @@ public final class ThimPlugin implements Plugin<Project> {
         });
         var checkBase = project.getLayout().getBuildDirectory().dir("generated/thim/check");
         var messageUsageCheck = ":" + MESSAGE_USAGE_TASK;
+        var iconUsageCheck = ":" + ICON_USAGE_TASK;
         project.getTasks().register("thimCheck", ThimCompile.class, task -> {
             task.setGroup("verification");
             task.setDescription("Validates Thim templates with the production compiler");
             configureThimTask(project, extension, main, modelSourceDirectories, runner, processor, task, checkBase, "check", externalRoutesFile);
-            task.dependsOn(messageUsageCheck, cssUsageCheck, idReferenceCheck);
+            task.dependsOn(messageUsageCheck, iconUsageCheck, cssUsageCheck, idReferenceCheck);
         });
         project.getTasks().named(LifecycleBasePlugin.CHECK_TASK_NAME).configure(task ->
-                task.dependsOn(messageUsageCheck, cssUsageCheck, idReferenceCheck));
+                task.dependsOn(messageUsageCheck, iconUsageCheck, cssUsageCheck, idReferenceCheck));
 
         main.getJava().srcDir(compileThim.flatMap(ThimCompile::getJavaOutput));
         main.getResources().srcDir(compileThim.flatMap(ThimCompile::getResourceOutput));
@@ -313,7 +316,7 @@ public final class ThimPlugin implements Plugin<Project> {
     }
 
     private FileTree htmlFiles(Project project, java.io.File directory) {
-        return project.fileTree(directory, files -> files.include("**/*.html"));
+        return project.fileTree(directory, files -> files.include("**/*.html", "icons/*.svg"));
     }
 
     private FileTree allFiles(Project project, java.io.File directory) {

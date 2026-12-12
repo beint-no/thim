@@ -44,6 +44,12 @@ public final class ThimUsagePlugin implements Plugin<Project> {
             task.getProjectOutputs().from(outputs);
             task.getReportFile().set(project.getLayout().getBuildDirectory().file("reports/thim/message-usage.json"));
         });
+        project.getTasks().register("thimIconUsageCheck", ThimIconUsageCheck.class, task -> {
+            task.setGroup("verification");
+            task.setDescription("Detects icon files that no template draws and no production class chooses");
+            task.getProjectOutputs().from(outputs);
+            task.getReportFile().set(project.getLayout().getBuildDirectory().file("reports/thim/icon-usage.txt"));
+        });
         project.getTasks().register("thimCssUsageCheck", ThimCssUsageCheck.class, task -> {
             task.setGroup("verification");
             task.setDescription("Detects unused first-party CSS and unstyled HTML classes across production source trees");

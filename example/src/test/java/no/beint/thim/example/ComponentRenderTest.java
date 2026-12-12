@@ -18,7 +18,8 @@ class ComponentRenderTest {
         var page = new ComponentsPage("Caller & <title>", new CardProps("Component & <title>"),
                 new ButtonProps(disabled, ButtonAppearance.SECONDARY),
                 List.of(new LinkProps(new TrustedUrl("/one"), "First & <link>"), new LinkProps(new TrustedUrl("/two"), "Second")),
-                new ComponentForm("Ada & <Lovelace>"), List.of(InvoiceStatus.DRAFT, InvoiceStatus.SENT, InvoiceStatus.PAID));
+                new ComponentForm("Ada & <Lovelace>"), List.of(InvoiceStatus.DRAFT, InvoiceStatus.SENT, InvoiceStatus.PAID),
+                List.of(Icon.ARROW_UP, Icon.CHECK));
         var bytes = new ByteArrayOutputStream();
         var out = new HtmlOutput(bytes, 16);
         new ExampleTemplates().render(page, new RenderContext(Locale.ENGLISH, "/app"), out);
@@ -39,6 +40,12 @@ class ComponentRenderTest {
     @Test void switchRendersTheCaseThatNamesTheConstant() throws Exception {
         var html = render(false);
         assertTrue(html.contains("<li><s>Draft</s><s>Draft</s></li><li><b>Sent</b><b>Sent</b></li><li><b>Sent</b><i>paid</i></li>"), html);
+    }
+    @Test void iconFilesAreComponentsAndTheGeneratedEnumChoosesOneAtRuntime() throws Exception {
+        var html = render(false);
+        var check = "<svg class=\"icon\" data-icon=\"check\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 12 5 5 9-9\"></path></svg>";
+        var arrow = "<svg class=\"icon\" data-icon=\"arrow-up\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 4 5 11h14z\"></path></svg>";
+        assertTrue(html.contains("<p>" + check + arrow + check + "</p>"), html);
     }
     @Test void recordPropsAndLoopBindingsProduceSafeContextualUrls() throws Exception {
         var html = render(false);

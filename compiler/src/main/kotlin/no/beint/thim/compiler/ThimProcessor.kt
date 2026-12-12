@@ -75,13 +75,27 @@ private class ThimProcessor(
         ?.takeIf(String::isNotEmpty)
         ?.let { Path.of(it).toAbsolutePath().normalize() }
     private var completed = false
+    private var iconEnumGenerated = false
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         if (completed) return emptyList()
 
         try {
             validateConfiguration()
-            val parsed = parsedTemplates()
+            val icons = IconSet.load(templatesDirectory, modelPackages)
+            if (icons != null && !iconEnumGenerated) {
+                // This round only writes the Icon enum, so page models and code that name it resolve in the next.
+                // Later rounds look up annotations in new files only, so the request mappings are deferred to it.
+                generateIconEnum(icons)
+                iconEnumGenerated = true
+                return RouteCatalog.mappings(resolver)
+            }
+            val parsed = parsedTemplates().let { templates ->
+                if (icons == null) return@let templates
+                val clashes = templates.keys.filter { it in icons.templates }
+                require(clashes.isEmpty()) { "THIM-ICON-NAME templates $clashes clash with the icons in templates/icons" }
+                templates + icons.templates
+            }
             val markupRules = MarkupRules()
             parsed.forEach { (name, nodes) -> markupRules.check(name, nodes) }
             if (markupRules.problems.isNotEmpty()) {
@@ -89,7 +103,7 @@ private class ThimProcessor(
                 completed = true
                 return emptyList()
             }
-            val expander = FragmentExpander(parsed)
+            val expander = FragmentExpander(parsed, icons?.components.orEmpty())
             val templates = typedTemplates(resolver, parsed).map { template ->
                 template.copy(nodes = expander.expand(template.name, template.nodes))
             }
@@ -139,6 +153,7 @@ private class ThimProcessor(
                 return emptyList()
             }
             generate(compiled, statics, extractedRoutes)
+            if (icons != null) generateIconUsage(icons, expander.usedComponents(), compiled)
             if (catalog.definitions().isNotEmpty()) {
                 val files = (compiled.mapNotNull { it.model.containingFile } + extractedRoutes.files).distinct().toTypedArray()
                 generateMessages(catalog, files)
@@ -276,6 +291,24 @@ private class ThimProcessor(
                 output.append(RouteGenerator(routeCatalog).generate(generatedPackage, routesName))
             }
         }
+    }
+
+    private fun generateIconEnum(icons: IconSet) {
+        codeGenerator.createNewFile(
+            dependencies = Dependencies(aggregating = true),
+            packageName = icons.enumName.substringBeforeLast('.'),
+            fileName = icons.enumName.substringAfterLast('.'),
+            extensionName = "java",
+        ).bufferedWriter(StandardCharsets.UTF_8).use { it.append(icons.enumSource()) }
+    }
+
+    private fun generateIconUsage(icons: IconSet, usedComponents: Set<String>, compiled: List<CompiledTemplate>) {
+        val files = compiled.mapNotNull { it.model.containingFile }.distinct().toTypedArray()
+        codeGenerator.createNewFileByPath(
+            dependencies = Dependencies(aggregating = true, *files),
+            path = "META-INF/thim/icons/${generatedPackage.replace('.', '_')}.usage",
+            extensionName = "",
+        ).bufferedWriter(StandardCharsets.UTF_8).use { it.append(icons.usageManifest(usedComponents, generatedPackage)) }
     }
 
     /**

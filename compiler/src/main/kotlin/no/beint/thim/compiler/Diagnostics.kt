@@ -5,7 +5,7 @@ internal data class SourceLocation(
     val line: Int,
     val column: Int,
 ) {
-    override fun toString(): String = "$template.html:$line:$column"
+    override fun toString(): String = "${if (template.endsWith(".svg")) template else "$template.html"}:$line:$column"
 }
 
 internal class ThimDiagnostic(
