@@ -433,7 +433,7 @@ Missing models, properties, messages and routes; unsafe nullable access; malform
 
 ## Performance tests
 
-The `benchmark` module renders compiled inbox, catalog, and mostly-static pages, plus the `HtmlOutput` hot paths. `./gradlew build` runs the JUnit suite: it checks output, measures median nanoseconds per render after warmup, and fails if a case is slower than the committed ceiling in `benchmark/src/test/resources/render-baselines.properties`.
+The `benchmark` module renders compiled inbox, catalog, and mostly-static pages, plus the `HtmlOutput` hot paths. `./gradlew build` runs the JUnit suite: it checks output, measures median nanoseconds per render after warmup, and fails if a case is slower than the committed ceiling in `benchmark/src/test/resources/render-baselines.properties`. The ceilings leave about 50× slack, so only a real regression fails them on a busy runner. Comparisons between two timings, such as component against inline HTML or 1 against 50 catalog items, are too noisy on shared CI runners to assert on; run them with JMH.
 
 Ceilings are intentionally loose so CI noise does not fail the build. Tighten them after a real improvement. Print the measured times with:
 
