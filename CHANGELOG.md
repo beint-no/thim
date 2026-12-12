@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 - 2026-12-12
+
+- Place query parameters before the fragment in `@{...}` links and use `&` when the URL already contains a query.
+- Preserve controller arguments named `url` in generated Kotlin routes. Count route name collisions in one pass.
+- Support `drawable` and `focusgroupstart` as boolean attributes and recognize `@view-transition` in CSS checks.
+
 ## 0.18.0 - 2026-12-10
 
 Five rules that always fail the build and have no setting:

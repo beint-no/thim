@@ -1009,21 +1009,25 @@ internal class RendererGenerator(
             }
         }
         if (url.path.startsWith('/')) pieces.add("context.contextPath()")
-        var start = 0
-        urlVariablePattern.findAll(url.path).forEach { match ->
-            static.append(url.path.substring(start, match.range.first))
-            when (val value = url.parameter(match.groupValues[1]).value) {
-                is UrlLiteral -> static.append(encodeUrl(value.value))
-                is UrlProperty -> {
-                    flush()
-                    val argument = urlArgument(value, match.groupValues[1], scope, location, name, path = true)
-                    pieces.add("no.beint.thim.UrlEncoding.pathSegment(${argument.access})")
+        fun appendPart(part: String) {
+            var start = 0
+            urlVariablePattern.findAll(part).forEach { match ->
+                static.append(part.substring(start, match.range.first))
+                when (val value = url.parameter(match.groupValues[1]).value) {
+                    is UrlLiteral -> static.append(encodeUrl(value.value))
+                    is UrlProperty -> {
+                        flush()
+                        val argument = urlArgument(value, match.groupValues[1], scope, location, name, path = true)
+                        pieces.add("no.beint.thim.UrlEncoding.pathSegment(${argument.access})")
+                    }
                 }
+                start = match.range.last + 1
             }
-            start = match.range.last + 1
+            static.append(part.substring(start))
         }
-        static.append(url.path.substring(start))
 
+        val base = url.path.substringBefore('#')
+        appendPart(base)
         val query = url.queryParameters.map { parameter ->
             parameter to (parameter.value as? UrlProperty)
                 ?.let { urlArgument(it, parameter.name, scope, location, name, path = false) }
@@ -1041,17 +1045,21 @@ internal class RendererGenerator(
                     "no.beint.thim.UrlEncoding.appendQuery($builder, \"${javaString(parameter.name)}\", $value);",
                 )
             }
-            return "$builder.toString()"
-        }
-        query.forEachIndexed { index, (parameter, argument) ->
-            static.append(if (index == 0) '?' else '&').append(parameter.name).append('=')
-            if (argument == null) {
-                static.append(encodeUrl((parameter.value as UrlLiteral).value))
-            } else {
-                flush()
-                pieces.add("no.beint.thim.UrlEncoding.query(${argument.access})")
+            pieces.clear()
+            pieces.add("$builder.toString()")
+        } else {
+            val hasQuery = '?' in base
+            query.forEachIndexed { index, (parameter, argument) ->
+                static.append(if (index == 0 && !hasQuery) '?' else '&').append(parameter.name).append('=')
+                if (argument == null) {
+                    static.append(encodeUrl((parameter.value as UrlLiteral).value))
+                } else {
+                    flush()
+                    pieces.add("no.beint.thim.UrlEncoding.query(${argument.access})")
+                }
             }
         }
+        if (base.length < url.path.length) appendPart(url.path.substring(base.length))
         flush()
         return pieces.joinToString(" + ").ifEmpty { "\"\"" }
     }
