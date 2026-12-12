@@ -24,7 +24,16 @@ class ComponentCompilationTest {
             Arguments.of("boolean-type", "<button th:component=\"ui:button\" th:props=\"sample.ButtonProps\" th:disabled=\"${label}\"/>", "<ui:button th:props=\"${button}\"/>", "THIM-BOOLEAN"),
             Arguments.of("unsafe-url", "<a th:component=\"ui:button\" th:props=\"sample.ButtonProps\" th:href=\"${label}\"/>", "<ui:button th:props=\"${button}\"/>", "THIM-URL"),
             Arguments.of("unsafe-html", "<div th:component=\"ui:button\" th:props=\"sample.ButtonProps\" th:utext=\"${label}\"/>", "<ui:button th:props=\"${button}\"/>", "THIM-RAW-HTML-TYPE"),
-            Arguments.of("missing-props-class", "<button th:component=\"ui:button\" th:props=\"sample.Missing\"/>", "<ui:button th:props=\"${button}\"/>", "THIM-COMPONENT-PROPS-TYPE")
+            Arguments.of("missing-props-class", "<button th:component=\"ui:button\" th:props=\"sample.Missing\"/>", "<ui:button th:props=\"${button}\"/>", "THIM-COMPONENT-PROPS-TYPE"),
+            Arguments.of("switch-missing", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${kind}\"><i th:case=\"A\"/></th:block>", "THIM-SWITCH-EXHAUSTIVE"),
+            Arguments.of("switch-unknown", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${kind}\"><i th:case=\"A\"/><i th:case=\"B, C\"/></th:block>", "THIM-SWITCH-CASE"),
+            Arguments.of("switch-repeated", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${kind}\"><i th:case=\"A, B\"/><i th:case=\"B\"/></th:block>", "THIM-SWITCH-CASE"),
+            Arguments.of("switch-other-child", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${kind}\"><i th:case=\"A, B\"/><i/></th:block>", "THIM-SWITCH-CASE"),
+            Arguments.of("switch-not-enum", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${title}\"><i th:case=\"A, B\"/></th:block>", "THIM-SWITCH-TYPE"),
+            Arguments.of("switch-nullable", "<b th:component=\"ui:mark\"/>", "<ui:mark/><th:block th:switch=\"${nullableKind}\"><i th:case=\"A, B\"/></th:block>", "THIM-SWITCH-TYPE"),
+            Arguments.of("switch-text", "<b th:component=\"ui:mark\"/>", "<ui:mark/><b th:switch=\"${kind}\" th:text=\"${title}\"><i th:case=\"A, B\"/></b>", "THIM-SWITCH-CONFLICT"),
+            Arguments.of("case-outside-switch", "<b th:component=\"ui:mark\"/>", "<ui:mark/><i th:case=\"A\"/>", "THIM-SWITCH-CASE"),
+            Arguments.of("this-without-props", "<b th:component=\"ui:mark\" th:text=\"${this}\"/>", "<ui:mark/>", "THIM-COMPONENT-SCOPE")
         );
     }
 
@@ -62,7 +71,8 @@ class ComponentCompilationTest {
             dependencies { implementation files('%s'.split(java.io.File.pathSeparator)) }
             afterEvaluate { configurations.thimProcessor.dependencies.clear(); dependencies.add('thimProcessor', files('%s'.split(java.io.File.pathSeparator))) }
             """.formatted(classpath, classpath));
-        write(project.resolve("src/main/java/sample/HomePage.java"), "package sample; public record HomePage(ButtonProps button, @org.jetbrains.annotations.Nullable ButtonProps nullableButton, String title) {}\n");
+        write(project.resolve("src/main/java/sample/HomePage.java"), "package sample; public record HomePage(ButtonProps button, @org.jetbrains.annotations.Nullable ButtonProps nullableButton, String title, Kind kind, @org.jetbrains.annotations.Nullable Kind nullableKind) {}\n");
+        write(project.resolve("src/main/java/sample/Kind.java"), "package sample; public enum Kind { A, B }\n");
         write(project.resolve("src/main/java/sample/ButtonProps.java"), "package sample; public record ButtonProps(String label, boolean disabled) {}\n");
         write(project.resolve("src/main/java/org/jetbrains/annotations/Nullable.java"), "package org.jetbrains.annotations; @java.lang.annotation.Target({java.lang.annotation.ElementType.TYPE_USE, java.lang.annotation.ElementType.PARAMETER}) public @interface Nullable {}\n");
         write(project.resolve("src/main/resources/templates/home.html"), "<html><body th:title=\"#{home.title}\"><span th:text=\"${title}\"/>" + call + "</body></html>");

@@ -7,4 +7,5 @@
     <form th:object="${form}" action="/feedback" method="post"><ui:name-field/></form>
 </ui:card>
 <ui:card th:props="${card}"><p>Fallback heading</p></ui:card>
+<ul><li th:each="status : ${statuses}"><ui:status th:props="${status}"/><th:block th:switch="${status}"><i th:case="PAID">paid</i><ui:status th:case="DRAFT, SENT" th:props="${status}"/></th:block></li></ul>
 </main></body></html>

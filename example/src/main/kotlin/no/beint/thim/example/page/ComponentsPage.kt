@@ -8,10 +8,12 @@ data class ComponentsPage(
     val button: ButtonProps,
     val links: List<LinkProps>,
     val form: ComponentForm,
+    val statuses: List<InvoiceStatus>,
 )
 data class CardProps(val title: String)
 data class ButtonProps(val disabled: Boolean = false, val appearance: ButtonAppearance = ButtonAppearance.PRIMARY)
 enum class ButtonAppearance(val cssClass: String) { PRIMARY("primary"), SECONDARY("secondary") }
 data class ComponentForm(val name: String)
+enum class InvoiceStatus { DRAFT, SENT, PAID }
 
 data class LargeComponentPage(val title: String, val cards: List<CardProps>)

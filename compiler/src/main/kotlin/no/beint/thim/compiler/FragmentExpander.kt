@@ -91,7 +91,7 @@ internal class FragmentExpander(
                     innerBindings = innerBindings - loopVariable
                 }
             }
-            for (directive in listOf("th:if", "th:unless")) {
+            for (directive in listOf("th:if", "th:unless", "th:case")) {
                 if (directive in node.attributes) {
                     control[directive] = node.attributes[directive]?.let { substitute(it, innerBindings) }
                     node.attributeLocations[directive]?.let { controlLocations[directive] = it }
@@ -300,7 +300,7 @@ internal class FragmentExpander(
 
     private companion object {
         val componentDirectives = setOf("th:slot", "th:fill", "th:props", "th:component")
-        val replaceDirectives = setOf("th:replace", "th:if", "th:unless", "th:each", "th:fragment")
+        val replaceDirectives = setOf("th:replace", "th:if", "th:unless", "th:case", "th:each", "th:fragment")
         val identifierPattern = Regex("[A-Za-z_][A-Za-z0-9_-]*")
         val variablePattern = Regex("\\$\\{([A-Za-z_][A-Za-z0-9_]*)}")
     }

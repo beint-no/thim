@@ -53,7 +53,7 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>) {
         val definition = definitions[name]
             ?: diagnostic("THIM-COMPONENT-UNKNOWN", call.location, "component '$name' does not exist")
         check(name !in stack, call, "RECURSIVE", "recursive composition: ${(stack + name).joinToString(" -> ")}")
-        check(call.attributes.keys.all { it in setOf("th:props", "th:if", "th:unless", "th:each") }, call, "ATTRIBUTE", "component calls accept th:props, th:if, th:unless and th:each; put HTML attributes on the definition or in typed props")
+        check(call.attributes.keys.all { it in setOf("th:props", "th:if", "th:unless", "th:each", "th:case") }, call, "ATTRIBUTE", "component calls accept th:props, th:if, th:unless, th:each and th:case; put HTML attributes on the definition or in typed props")
         val type = definition.element.attributes["th:props"]
         val expression = call.attributes["th:props"]
         check((type == null) == (expression == null) && (expression != null || "th:props" !in call.attributes), call, "PROPS", if (type == null) "'$name' takes no props" else "'$name' requires th:props with a non-null $type")

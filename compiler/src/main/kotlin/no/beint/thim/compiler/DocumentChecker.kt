@@ -46,7 +46,7 @@ internal class DocumentChecker(private val warn: (String) -> Unit) {
     ) {
         if (node !is ElementNode) return
         val loop = inLoop || "th:each" in node.attributes
-        val branch = conditional || "th:if" in node.attributes || "th:unless" in node.attributes
+        val branch = conditional || "th:if" in node.attributes || "th:unless" in node.attributes || "th:case" in node.attributes
         // A th:id override replaces the static id at render time, so the static value
         // neither declares an id nor repeats in a loop.
         if ("th:id" !in node.attributes) {

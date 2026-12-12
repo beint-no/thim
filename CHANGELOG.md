@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 - 2026-12-12
+
+- `th:switch="${value}"` renders the one direct child whose `th:case` names the value's enum constant (`th:case="SENT, PAID"` names several). The value must be a non-null enum, and the cases must name every constant exactly once: a missing, unknown or repeated constant fails the build (`THIM-SWITCH-EXHAUSTIVE`, `THIM-SWITCH-CASE`, `THIM-SWITCH-TYPE`). Component calls and `th:replace` accept `th:case`.
+- `${this}` is the props object inside a component definition (and the page model elsewhere), so a component whose props are an enum can switch on it.
+
 ## 0.18.1 - 2026-12-12
 
 - Place query parameters before the fragment in `@{...}` links and use `&` when the URL already contains a query.
