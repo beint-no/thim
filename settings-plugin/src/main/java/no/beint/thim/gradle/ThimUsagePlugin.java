@@ -97,6 +97,7 @@ public final class ThimUsagePlugin implements Plugin<Project> {
 
         var runtimeClasses = project.getTasks().register("thimCssRuntimeClasses", ThimCssRuntimeClasses.class, task -> {
             task.getClasses().set(extension.getRuntimeCssClasses());
+            task.getIconFiles().from(extension.getTemplates().getAsFileTree().matching(spec -> spec.include("icons/*.svg")));
             task.getOutputFile().set(project.getLayout().getBuildDirectory().file("thim/runtime-css-classes.txt"));
         });
         project.getArtifacts().add(RUNTIME_CLASSES, runtimeClasses.flatMap(ThimCssRuntimeClasses::getOutputFile));

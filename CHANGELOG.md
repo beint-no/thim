@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 - 2026-12-12
+
+- `thimCssUsageCheck` counts the `icon` class as used in a module with files in `templates/icons/`, since Thim writes `class="icon"` on every icon it draws. A module whose only use of `.icon` was its old hand-written icon components no longer fails with an unused `icon` class.
+
 ## 0.19.0 - 2026-12-12
 
 - `th:switch="${value}"` renders the one direct child whose `th:case` names the value's enum constant (`th:case="SENT, PAID"` names several). The value must be a non-null enum, and the cases must name every constant exactly once: a missing, unknown or repeated constant fails the build (`THIM-SWITCH-EXHAUSTIVE`, `THIM-SWITCH-CASE`, `THIM-SWITCH-TYPE`). Component calls and `th:replace` accept `th:case`.
