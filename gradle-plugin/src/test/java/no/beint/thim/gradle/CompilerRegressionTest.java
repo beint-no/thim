@@ -74,6 +74,8 @@ class CompilerRegressionTest {
                 <!DOCTYPE html>
                 <html>
                 <body>
+                    <a th:href="@{/search?mode=all#{section}(q=${labelBox.value},section='top results')}">All</a>
+                    <a th:href="@{/search#results(pending=${isPending},q='a b')}">Pending</a>
                     <div th:if="${showIntro}" th:replace="~{fragments/parts :: banner(${labelBox.value})}"></div>
                     <div th:unless="${hideBanner}" th:replace="~{fragments/parts :: banner(${itemBox.value.name})}"></div>
                     <ul>
@@ -138,6 +140,10 @@ class CompilerRegressionTest {
                         errors = FormErrors(listOf(FieldError("email", "Invalid email", "bad@"))),
                     )
                     val featureHtml = renderer.renderToString(feature, Locale.ENGLISH)
+                    check("href=\\"/search?mode=all&amp;q=IntroText#top%20results\\"" in featureHtml) { featureHtml }
+                    check("href=\\"/search?pending=false&amp;q=a%20b#results\\"" in featureHtml) { featureHtml }
+                    val withoutPending = renderer.renderToString(feature.copy(isPending = null), Locale.ENGLISH)
+                    check("href=\\"/search?q=a%20b#results\\"" in withoutPending) { withoutPending }
                     check("<p class=\\"banner\\">IntroText</p>" in featureHtml) { featureHtml }
                     check("<p class=\\"banner\\">BoxedItem</p>" in featureHtml) { featureHtml }
                     check("<li class=\\"row\\">One</li>" in featureHtml) { featureHtml }
@@ -271,6 +277,8 @@ class CompilerRegressionTest {
                     fun show(
                         @PathVariable id: Long,
                         @RequestParam(required = false) page: Int?,
+                        @RequestParam(required = false) url: String?,
+                        @RequestParam(required = false) url_: String?,
                         @RequestParam(required = false) tags: List<String>?,
                         @RequestParam(required = false) uploads: List<org.springframework.web.multipart.MultipartFile>?,
                     ): String = "ok"
@@ -299,6 +307,12 @@ class CompilerRegressionTest {
                     implementation 'org.springframework:spring-web:7.0.9'
                 }
 
+                tasks.register('checkRoutes', JavaExec) {
+                    dependsOn classes
+                    classpath = sourceSets.main.runtimeClasspath
+                    mainClass = 'sample.HomePageKt'
+                }
+
                 afterEvaluate {
                     configurations.implementation.dependencies.removeAll { it.group == 'no.beint.thim' }
                     configurations.ksp.dependencies.removeAll { it.group == 'no.beint.thim' }
@@ -312,6 +326,11 @@ class CompilerRegressionTest {
                 package sample
 
                 data class HomePage(val quizId: Long)
+
+                fun main() {
+                    val link = app.thim.generated.ThimRoutes.quiz(42, url = "a/b", url_ = "c d")
+                    check(link == "/quiz/42?url=a%2Fb&url_=c%20d") { link }
+                }
                 """);
         write(project.resolve("app/src/main/resources/templates/home.html"), """
                 <!DOCTYPE html>
@@ -327,7 +346,7 @@ class CompilerRegressionTest {
 
         var runner = GradleRunner.create()
                 .withProjectDir(project.toFile())
-                .withArguments(":app:classes", "--isolated-projects", "--stacktrace")
+                .withArguments(":app:checkRoutes", "--isolated-projects", "--stacktrace")
                 .withPluginClasspath();
         var first = runner.build();
         assertTrue(first.getOutput().contains(":app:thimExtractExternalRoutes"), first.getOutput());
@@ -357,6 +376,8 @@ class CompilerRegressionTest {
                     fun show(
                         @PathVariable id: Long,
                         @RequestParam(required = false) page: Int?,
+                        @RequestParam(required = false) url: String?,
+                        @RequestParam(required = false) url_: String?,
                         @RequestParam(required = false) tags: List<String>?,
                         @RequestParam(required = false) uploads: List<org.springframework.web.multipart.MultipartFile>?,
                     ): String = "updated body"
