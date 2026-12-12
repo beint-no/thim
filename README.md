@@ -211,6 +211,33 @@ components fail the build under `failOnUnusedFragments`. Definitions are current
 local to one rendering module; this release does not introduce cross-jar component
 linking, scoped CSS, automatic asset loading, or client hydration.
 
+## Icons
+
+An icon is a file, with no setting: `templates/icons/arrow-up.svg` (one `<svg>`, for
+example straight from `npx svgo`) is the component `<ui:icon-arrow-up/>`. It renders
+that SVG without `xmlns` and with `class="icon" data-icon="arrow-up" aria-hidden="true"`
+added; style icons through `.icon`. File names are lowercase letters and digits
+separated by single hyphens.
+
+When code chooses the icon, use the generated `enum Icon` in the first model package.
+It has one constant per file (`arrow-up.svg` is `Icon.ARROW_UP`), and
+`<ui:icon th:props="${icon}"/>` draws the one a property holds:
+
+```kotlin
+data class InvoiceRow(val number: String, val icon: Icon)
+
+InvoiceRow("1042", if (invoice.paid) Icon.CIRCLE_CHECK else Icon.CLOCK)
+```
+
+```html
+<tr th:each="row : ${rows}"><td><ui:icon th:props="${row.icon}"/></td><td th:text="${row.number}"/></tr>
+```
+
+A missing icon is a compile error in either form. `check` runs `thimIconUsageCheck`,
+which fails on an icon file that no template draws by name and no production class
+chooses as an `Icon` constant (choosing by string with `Icon.valueOf` does not count).
+Delete the file to remove the icon.
+
 ## Markup rules
 
 Styling lives in stylesheets and behaviour in script files. These rules always fail the build and have no setting, so a page can be served under a strict Content-Security-Policy and markup cannot bypass a design token:
@@ -381,6 +408,7 @@ Thim accepts:
 - `th:each`
 - `th:if` and `th:unless`
 - `th:switch` over a non-null enum with a `th:case` on each direct child; together the cases must name every constant exactly once
+- `<ui:icon-NAME/>` for each `templates/icons/NAME.svg`, and `<ui:icon th:props="${icon}"/>` for a generated `Icon` constant
 - fixed, build-time `th:fragment` and `th:replace` composition
 - typed `th:component` / `th:props` composition with `th:slot` and `th:fill`
 - property, message, static URL and quoted-literal values on ordinary `th:*` attributes

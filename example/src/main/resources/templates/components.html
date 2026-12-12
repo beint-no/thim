@@ -8,4 +8,5 @@
 </ui:card>
 <ui:card th:props="${card}"><p>Fallback heading</p></ui:card>
 <ul><li th:each="status : ${statuses}"><ui:status th:props="${status}"/><th:block th:switch="${status}"><i th:case="PAID">paid</i><ui:status th:case="DRAFT, SENT" th:props="${status}"/></th:block></li></ul>
+<p><ui:icon-check/><ui:icon th:each="icon : ${icons}" th:props="${icon}"/></p>
 </main></body></html>

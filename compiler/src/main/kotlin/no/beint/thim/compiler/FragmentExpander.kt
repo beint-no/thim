@@ -2,8 +2,9 @@ package no.beint.thim.compiler
 
 internal class FragmentExpander(
     templates: Map<String, List<Node>>,
+    icons: Set<String> = emptySet(),
 ) {
-    private val components = ComponentCatalog(templates)
+    private val components = ComponentCatalog(templates, icons)
     private val fragments = templates.mapValues { (template, nodes) ->
         val defined = linkedMapOf<String, Fragment>()
         nodes.asSequence().flatMap(Node::elements).forEach { element ->
@@ -28,6 +29,8 @@ internal class FragmentExpander(
     }
 
     fun unusedComponents(): List<String> = components.unused()
+
+    fun usedComponents(): Set<String> = components.used()
 
     /**
      * Parameters of used fragments that never appear in an expression of the fragment

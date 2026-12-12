@@ -1,7 +1,7 @@
 package no.beint.thim.compiler
 
 /** Components are linked into the HTML tree; only their lexical scope survives until code generation. */
-internal class ComponentCatalog(templates: Map<String, List<Node>>) {
+internal class ComponentCatalog(templates: Map<String, List<Node>>, private val icons: Set<String> = emptySet()) {
     private data class Definition(val template: String, val element: ElementNode, val slots: Map<String, ElementNode>)
 
     private val definitions = linkedMapOf<String, Definition>()
@@ -41,7 +41,10 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>) {
         }
     }
 
-    fun unused(): List<String> = definitions.keys.filterNot(used::contains)
+    /** Icon components are left to the build-wide icon check, which also sees which icons code chooses. */
+    fun unused(): List<String> = definitions.keys.filterNot { it in used || it in icons }
+
+    fun used(): Set<String> = used
 
     fun expand(
         call: ElementNode,

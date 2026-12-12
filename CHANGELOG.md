@@ -4,6 +4,7 @@
 
 - `th:switch="${value}"` renders the one direct child whose `th:case` names the value's enum constant (`th:case="SENT, PAID"` names several). The value must be a non-null enum, and the cases must name every constant exactly once: a missing, unknown or repeated constant fails the build (`THIM-SWITCH-EXHAUSTIVE`, `THIM-SWITCH-CASE`, `THIM-SWITCH-TYPE`). Component calls and `th:replace` accept `th:case`.
 - `${this}` is the props object inside a component definition (and the page model elsewhere), so a component whose props are an enum can switch on it.
+- Icons are files in `templates/icons/`, with no setting. `NAME.svg` is the component `<ui:icon-NAME/>`, drawn as that SVG with `class="icon" data-icon="NAME" aria-hidden="true"`. The module also gets the `enum Icon` in its first model package, with one constant per file, and `<ui:icon th:props="${icon}"/>` draws the one that code chooses. `thimIconUsageCheck`, part of `check`, fails on icon files that no template draws and no production class chooses (`THIM-ICON-UNUSED`). Bad file names and files that are not one `<svg>` fail compilation (`THIM-ICON-NAME`, `THIM-ICON-FILE`).
 
 ## 0.18.1 - 2026-12-12
 

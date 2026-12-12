@@ -9,6 +9,7 @@ data class ComponentsPage(
     val links: List<LinkProps>,
     val form: ComponentForm,
     val statuses: List<InvoiceStatus>,
+    val icons: List<Icon>,
 )
 data class CardProps(val title: String)
 data class ButtonProps(val disabled: Boolean = false, val appearance: ButtonAppearance = ButtonAppearance.PRIMARY)

@@ -59,6 +59,33 @@ class ComponentCompilationTest {
         }
     }
 
+    @Test void iconFilesAreComponentsAndUnusedOnesFailTheCheck() throws Exception {
+        var project = fixture("icons", "<b th:component=\"ui:mark\"/>", "<ui:mark/><ui:icon-check/><ui:icon th:props=\"${icon}\"/>");
+        write(project.resolve("src/main/java/sample/HomePage.java"), "package sample; public record HomePage(String title, Icon icon) {}\n");
+        write(project.resolve("src/main/java/sample/Chooser.java"), "package sample; final class Chooser { static Icon pick() { return Icon.STAR; } }\n");
+        for (var icon : new String[]{"check", "star", "arrow-up"}) {
+            write(project.resolve("src/main/resources/templates/icons/" + icon + ".svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>\n");
+        }
+        var runner = runner(project).withArguments("compileJava", "thimIconUsageCheck", "--stacktrace");
+        var failure = runner.buildAndFail().getOutput();
+        assertTrue(failure.contains("THIM-ICON-UNUSED sample.Icon: no template draws [arrow-up]"), failure);
+        try (var files = Files.walk(project.resolve("build/generated/thim/main/java"))) {
+            var code = files.filter(p -> p.toString().endsWith("Part" + Math.floorMod("sample.HomePage".hashCode(), 32) + ".java")).findFirst().orElseThrow();
+            assertTrue(Files.readString(code).contains("case ARROW_UP ->"), Files.readString(code));
+        }
+        Files.delete(project.resolve("src/main/resources/templates/icons/arrow-up.svg"));
+        runner.build();
+    }
+
+    @Test void iconFilesNeedPlainNamesAndOneSvgElement() throws Exception {
+        var project = fixture("icon-name", "<b th:component=\"ui:mark\"/>", "<ui:mark/>");
+        write(project.resolve("src/main/resources/templates/icons/Arrow_Up.svg"), "<svg viewBox=\"0 0 8 8\"/>\n");
+        assertTrue(runner(project).buildAndFail().getOutput().contains("icons/Arrow_Up.svg:1:1 THIM-ICON-NAME"));
+        project = fixture("icon-file", "<b th:component=\"ui:mark\"/>", "<ui:mark/>");
+        write(project.resolve("src/main/resources/templates/icons/arrow.svg"), "<svg viewBox=\"0 0 8 8\"/><svg viewBox=\"0 0 8 8\"/>\n");
+        assertTrue(runner(project).buildAndFail().getOutput().contains("icons/arrow.svg:1:1 THIM-ICON-FILE"));
+    }
+
     private Path fixture(String name, String definition, String call) throws Exception {
         var project = directory.resolve(name);
         var classpath = System.getProperty("thim.test.processorClasspath").replace("\\", "\\\\").replace("'", "\\'");

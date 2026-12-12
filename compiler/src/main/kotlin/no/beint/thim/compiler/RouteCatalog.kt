@@ -5,6 +5,7 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -179,6 +180,10 @@ internal class RouteCatalog(
             "$MAPPING_PACKAGE.DeleteMapping" to setOf("DELETE"),
             "$MAPPING_PACKAGE.RequestMapping" to emptySet(),
         )
+
+        /** Request mappings, which a round that defers compilation hands on so the next round's lookup still sees them. */
+        fun mappings(resolver: Resolver): List<KSAnnotated> =
+            mappingAnnotations.keys.flatMap { resolver.getSymbolsWithAnnotation(it).toList() }
 
         fun load(resolver: Resolver, trustedPaths: List<String>, externalRoutesFile: Path? = null): RouteCatalog {
             val routes = mutableListOf<Route>()
