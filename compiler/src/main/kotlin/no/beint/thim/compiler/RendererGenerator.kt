@@ -148,6 +148,55 @@ internal class RendererGenerator(
         return CompiledTemplate(model, rendererName, source, "context.requestDataValues()" in source)
     }
 
+    /**
+     * th:switch picks one child by an enum value. Every direct child names its constants in th:case, and together
+     * they name each constant exactly once, so a constant added to the enum fails the build until a template handles it.
+     */
+    private fun renderSwitch(element: ElementNode, switch: String, scope: Scope, code: CodeWriter, context: String) {
+        val location = attributeLocation(element, "th:switch")
+        val value = scope.resolve(
+            Expressions.path(switch, diagnosticContext(location, "THIM-EXPRESSION-SYNTAX", "th:switch")),
+            diagnosticContext(location, "THIM-PROPERTY-UNKNOWN", "th:switch"),
+            location,
+        )
+        val declaration = value.type.declaration as? KSClassDeclaration
+        requireDiagnostic(declaration?.classKind == ClassKind.ENUM_CLASS && !value.nullable, "THIM-SWITCH-TYPE", location) {
+            "th:switch requires a non-null enum, found ${value.type}"
+        }
+        val constants = requireNotNull(declaration).declarations.filterIsInstance<KSClassDeclaration>()
+            .filter { it.classKind == ClassKind.ENUM_ENTRY }.map { it.simpleName.asString() }.toList()
+        val covered = mutableSetOf<String>()
+        val cases = element.children.mapNotNull { child ->
+            when {
+                child is ElementNode && "th:case" in child.attributes -> {
+                    val caseLocation = attributeLocation(child, "th:case")
+                    val names = child.attributes["th:case"].orEmpty().split(',').map(String::trim)
+                    names.forEach { name ->
+                        requireDiagnostic(name in constants, "THIM-SWITCH-CASE", caseLocation) {
+                            "'$name' is not a constant of ${declaration.qualifiedName?.asString()}; expected one of $constants"
+                        }
+                        requireDiagnostic(covered.add(name), "THIM-SWITCH-CASE", caseLocation) { "'$name' is handled twice" }
+                    }
+                    names to child.copy(attributes = LinkedHashMap(child.attributes - "th:case"))
+                }
+                child is RawNode && child.value.isBlank() -> null
+                else -> diagnostic("THIM-SWITCH-CASE", (child as? ElementNode)?.location ?: element.location,
+                    "th:switch may only contain elements with th:case")
+            }
+        }
+        val missing = constants - covered
+        requireDiagnostic(missing.isEmpty(), "THIM-SWITCH-EXHAUSTIVE", location) {
+            "th:switch over ${declaration.qualifiedName?.asString()} does not handle $missing"
+        }
+        code.open("switch (${value.code})")
+        cases.forEach { (names, child) ->
+            code.open("case ${names.joinToString(", ")} ->")
+            renderNodes(listOf(child), scope, code, context)
+            code.close()
+        }
+        code.close()
+    }
+
     private fun renderNodes(nodes: List<Node>, scope: Scope, code: CodeWriter, context: String) {
         val chunks = partition(nodes)
         if (chunks == null) {
@@ -217,6 +266,16 @@ internal class RendererGenerator(
             element.location
         ) {
             "<${element.name}> cannot combine th:if and th:unless"
+        }
+        requireDiagnostic("th:case" !in attributes, "THIM-SWITCH-CASE", attributeLocation(element, "th:case")) {
+            "th:case must be on a direct child element of a th:switch"
+        }
+        requireDiagnostic(
+            "th:switch" !in attributes || switchConflicts.none { it in attributes },
+            "THIM-SWITCH-CONFLICT",
+            element.location,
+        ) {
+            "th:switch renders its th:case children; remove ${switchConflicts.filter { it in attributes }}"
         }
         requireDiagnostic(
             !(attributes.containsKey("th:text") && attributes.containsKey("th:utext")),
@@ -437,7 +496,9 @@ internal class RendererGenerator(
         } else if (fieldExpansion?.content != null) {
             code.statement("output.text(${fieldExpansion.content});")
         } else if (text == null && safeHtml == null) {
-            renderNodes(element.children, scope, code, context)
+            val switch = attributes["th:switch"]
+            if (switch != null) renderSwitch(element, switch, scope, code, context)
+            else renderNodes(element.children, scope, code, context)
         } else if (safeHtml != null) {
             val attributeLocation = attributeLocation(element, "th:utext")
             if (safeHtml.trim().startsWith("#{")) {
@@ -1373,6 +1434,13 @@ internal class RendererGenerator(
                 code = bound.code
                 type = bound.type
                 nullable = bound.nullable
+            } else if (first.name == "this") {
+                requireDiagnostic(rootCode != null, "THIM-COMPONENT-SCOPE", location) {
+                    "a component without props has no \${this}"
+                }
+                code = requireNotNull(rootCode)
+                type = model.asStarProjectedType()
+                nullable = false
             } else {
                 requireDiagnostic(rootCode != null, "THIM-COMPONENT-SCOPE", location) {
                     "a component without props cannot access caller property '${first.name}'; pass typed props or use a slot"
@@ -1617,8 +1685,11 @@ internal class RendererGenerator(
             "th:fragment",
             "th:object",
             "th:field",
-            "th:errors"
+            "th:errors",
+            "th:switch",
+            "th:case",
         )
+        val switchConflicts = listOf("th:text", "th:utext", "th:errors", "th:field")
         val urlAttributes = setOf("action", "cite", "data", "formaction", "href", "poster", "src", "srcset")
         val htmxMethodAttributes = mapOf(
             "hx-get" to "GET",
@@ -1648,8 +1719,8 @@ internal class RendererGenerator(
 
         val rawTextElements = setOf("script", "style")
         val unsupportedAttributes = setOf(
-            "th:attr", "th:case", "th:classappend", "th:inline", "th:insert",
-            "th:remove", "th:replace", "th:switch", "th:with",
+            "th:attr", "th:classappend", "th:inline", "th:insert",
+            "th:remove", "th:replace", "th:with",
         )
         val textFieldTypes = setOf("text", "hidden", "email", "password", "search", "tel", "url")
         val unsupportedFieldTypes = setOf("file", "color", "range", "month", "week")

@@ -18,7 +18,7 @@ class ComponentRenderTest {
         var page = new ComponentsPage("Caller & <title>", new CardProps("Component & <title>"),
                 new ButtonProps(disabled, ButtonAppearance.SECONDARY),
                 List.of(new LinkProps(new TrustedUrl("/one"), "First & <link>"), new LinkProps(new TrustedUrl("/two"), "Second")),
-                new ComponentForm("Ada & <Lovelace>"));
+                new ComponentForm("Ada & <Lovelace>"), List.of(InvoiceStatus.DRAFT, InvoiceStatus.SENT, InvoiceStatus.PAID));
         var bytes = new ByteArrayOutputStream();
         var out = new HtmlOutput(bytes, 16);
         new ExampleTemplates().render(page, new RenderContext(Locale.ENGLISH, "/app"), out);
@@ -35,6 +35,10 @@ class ComponentRenderTest {
     @Test void propsKeepEnumAndBooleanTypes() throws Exception {
         assertTrue(render(true).contains("<button type=\"button\" class=\"secondary\" disabled>"));
         assertTrue(render(false).contains("<button type=\"button\" class=\"secondary\">"));
+    }
+    @Test void switchRendersTheCaseThatNamesTheConstant() throws Exception {
+        var html = render(false);
+        assertTrue(html.contains("<li><s>Draft</s><s>Draft</s></li><li><b>Sent</b><b>Sent</b></li><li><b>Sent</b><i>paid</i></li>"), html);
     }
     @Test void recordPropsAndLoopBindingsProduceSafeContextualUrls() throws Exception {
         var html = render(false);

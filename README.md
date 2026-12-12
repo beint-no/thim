@@ -57,7 +57,7 @@ pluginManagement {
 }
 
 plugins {
-    id("no.beint.thim.settings") version "0.18.1"
+    id("no.beint.thim.settings") version "0.19.0"
 }
 ```
 
@@ -79,7 +79,7 @@ plugins {
 }
 ```
 
-The plugin supplies the dependency-free runtime and the build-time compiler, and tracks templates and messages as compilation inputs. When the Spring Boot plugin is present it also adds the Spring MVC adapter automatically, regardless of plugin application order. Plain Spring applications can opt in explicitly with `implementation("no.beint.thim:spring:0.18.1")`. Compiled template jars publish their registries through Java's service loader, so templates can live in any application module.
+The plugin supplies the dependency-free runtime and the build-time compiler, and tracks templates and messages as compilation inputs. When the Spring Boot plugin is present it also adds the Spring MVC adapter automatically, regardless of plugin application order. Plain Spring applications can opt in explicitly with `implementation("no.beint.thim:spring:0.19.0")`. Compiled template jars publish their registries through Java's service loader, so templates can live in any application module.
 
 ```kotlin
 thim {
@@ -159,6 +159,21 @@ Expose the props on the page model, then use the component:
 wrong, nullable, and generic props fail compilation. Inside the definition, property
 paths start at the props object. The component cannot reach the caller's page or
 loop variables. Omit both `th:props` attributes for components that only need content.
+
+Choose between variants with `th:switch`. Its value must be a non-null enum, every
+direct child names one or more constants in `th:case`, and together they name each
+constant exactly once. There is no default branch: adding a constant fails the build
+until each template that switches over it handles the new one. Inside a component,
+`${this}` is the props object, so a component can take an enum as its props:
+
+```html
+<th:block th:component="ui:status" th:props="example.Status" th:switch="${this}">
+    <span th:case="DRAFT" class="badge">Draft</span>
+    <span th:case="SENT, PAID" class="badge success">Sent</span>
+</th:block>
+
+<ui:status th:props="${invoice.status}"/>
+```
 
 Use named slots for structural composition:
 
@@ -365,6 +380,7 @@ Thim accepts:
 - `th:text` of String, number, Boolean, enum, UUID, or `java.time` values
 - `th:each`
 - `th:if` and `th:unless`
+- `th:switch` over a non-null enum with a `th:case` on each direct child; together the cases must name every constant exactly once
 - fixed, build-time `th:fragment` and `th:replace` composition
 - typed `th:component` / `th:props` composition with `th:slot` and `th:fill`
 - property, message, static URL and quoted-literal values on ordinary `th:*` attributes
@@ -408,7 +424,7 @@ Its default fixtures contain 100 and 1,000 fragment calls. To measure an applica
 
 ```shell
 ./gradlew :benchmark:jmhJar
-java -jar benchmark/build/libs/benchmark-0.18.1-jmh.jar TemplateCompilerBenchmark \
+java -jar benchmark/build/libs/benchmark-0.19.0-jmh.jar TemplateCompilerBenchmark \
   -p templatesDirectory=/absolute/path/to/src/main/resources/templates -p elements=100 \
   -f 2 -prof gc
 ```
