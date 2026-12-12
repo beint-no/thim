@@ -22,7 +22,7 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
                         check("th:component" !in child.attributes, child, "DEFINITION", "component definitions cannot be nested")
                         if ("th:slot" in child.attributes) {
                             val slot = child.attributes["th:slot"].orEmpty()
-                            check(child.name == "th:block" && child.attributes.keys.all { it in setOf("th:slot", "required") }, child, "SLOT", "slots use <th:block th:slot=\"name\"> with optional required")
+                            check(child.name == "th:block" && child.attributes.keys.all { it in slotAttributes }, child, "SLOT", "slots use <th:block th:slot=\"name\"> with optional required")
                             check(slot.matches(slotName) && slot !in slots, child, "SLOT", "invalid or duplicate slot '$slot'")
                             check(!("required" in child.attributes && child.children.any(::meaningful)), child, "SLOT", "a required slot cannot have fallback content")
                             check(child.children.asSequence().flatMap(Node::elements).none { "th:slot" in it.attributes }, child, "SLOT", "slot declarations cannot be nested")
@@ -56,7 +56,7 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
         val definition = definitions[name]
             ?: diagnostic("THIM-COMPONENT-UNKNOWN", call.location, "component '$name' does not exist")
         check(name !in stack, call, "RECURSIVE", "recursive composition: ${(stack + name).joinToString(" -> ")}")
-        check(call.attributes.keys.all { it in setOf("th:props", "th:if", "th:unless", "th:each", "th:case") }, call, "ATTRIBUTE", "component calls accept th:props, th:if, th:unless, th:each and th:case; put HTML attributes on the definition or in typed props")
+        check(call.attributes.keys.all { it in callAttributes }, call, "ATTRIBUTE", "component calls accept th:props, th:if, th:unless, th:each and th:case; put HTML attributes on the definition or in typed props")
         val type = definition.element.attributes["th:props"]
         val expression = call.attributes["th:props"]
         check((type == null) == (expression == null) && (expression != null || "th:props" !in call.attributes), call, "PROPS", if (type == null) "'$name' takes no props" else "'$name' requires th:props with a non-null $type")
@@ -86,13 +86,14 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
                     val content = supplied[slot]
                     ElementNode("th:block", linkedMapOf(), node.location, emptyMap(),
                         (content ?: node.children.map(::fill)).toMutableList(), callerContent = content != null)
-                } else node.copy(children = node.children.map(::fill).toMutableList())
+                } else node.copy(children = node.children.mapTo(ArrayList(node.children.size), ::fill))
             }
         }
         val attributes = LinkedHashMap(definition.element.attributes)
         attributes.remove("th:component")
         attributes.remove("th:props")
-        val root = definition.element.copy(attributes = attributes, children = definition.element.children.map(::fill).toMutableList())
+        val children = definition.element.children
+        val root = definition.element.copy(attributes = attributes, children = children.mapTo(ArrayList(children.size), ::fill))
         used += name
         return ElementNode("th:block", LinkedHashMap(call.attributes.filterKeys { it != "th:props" }), call.location,
             call.attributeLocations, expandDefinition(definition.template, listOf(root), stack + name).toMutableList(),
@@ -107,6 +108,8 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
         val componentName = Regex("[a-z][a-z0-9-]*:[a-z][a-z0-9-]*")
         val typeName = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
         val slotName = Regex("[a-z][a-z0-9-]*")
+        val slotAttributes = setOf("th:slot", "required")
+        val callAttributes = setOf("th:props", "th:if", "th:unless", "th:each", "th:case")
         val contentDirectives = setOf("th:text", "th:utext", "th:errors", "th:field", "th:replace")
         fun meaningful(node: Node): Boolean = node !is RawNode || node.value.isNotBlank()
     }

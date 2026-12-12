@@ -346,7 +346,7 @@ class CompilerRegressionTest {
 
         var runner = GradleRunner.create()
                 .withProjectDir(project.toFile())
-                .withArguments(":app:checkRoutes", "--isolated-projects", "--stacktrace")
+                .withArguments(":app:checkRoutes", "--isolated-projects", "--no-watch-fs", "--stacktrace")
                 .withPluginClasspath();
         var first = runner.build();
         assertTrue(first.getOutput().contains(":app:thimExtractExternalRoutes"), first.getOutput());

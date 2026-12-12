@@ -172,7 +172,7 @@ class ThimPluginTest {
         var source = Files.readString(project.resolve("usage-source/sample/Consumer.java"));
         write(consumer, source);
         var runner = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
-                .withArguments("thimMessageUsageCheck", "--isolated-projects", "--stacktrace");
+                .withArguments("thimMessageUsageCheck", "--isolated-projects", "--no-watch-fs", "--stacktrace");
 
         var first = runner.build();
         assertTrue(first.getOutput().contains(":consumer:compileJava"));
@@ -353,11 +353,11 @@ class ThimPluginTest {
                 <div class="card" style="background: var(--used-in-html)"></div>
                 """);
 
-        var result = GradleRunner.create()
+        var runner = GradleRunner.create()
                 .withProjectDir(project.toFile())
-                .withArguments("thimCssUsageCheck", "--stacktrace")
-                .withPluginClasspath()
-                .buildAndFail();
+                .withArguments("thimCssUsageCheck", "--no-watch-fs", "--stacktrace")
+                .withPluginClasspath();
+        var result = runner.buildAndFail();
 
         assertTrue(result.getOutput().contains("Unused first-party CSS custom properties:"), result.getOutput());
         assertTrue(result.getOutput().contains("--dead-var (src/main/resources/static/app.css)"), result.getOutput());
@@ -370,11 +370,7 @@ class ThimPluginTest {
 
                 thim { failOnUnusedCssVariables.set(false) }
                 """);
-        GradleRunner.create()
-                .withProjectDir(project.toFile())
-                .withArguments("thimCssUsageCheck", "--stacktrace")
-                .withPluginClasspath()
-                .build();
+        runner.build();
     }
 
     @Test
@@ -420,21 +416,18 @@ class ThimPluginTest {
                 <div class="r-card wa-stack wa-gap-m"></div>
                 """);
 
-        GradleRunner.create()
+        // Rescan inputs between builds. File watcher events can arrive after the next build starts.
+        var runner = GradleRunner.create()
                 .withProjectDir(project.toFile())
-                .withArguments("thimCssUsageCheck", "--isolated-projects", "--stacktrace")
-                .withPluginClasspath()
-                .build();
+                .withArguments("thimCssUsageCheck", "--isolated-projects", "--no-watch-fs", "--stacktrace")
+                .withPluginClasspath();
+        runner.build();
 
         // :bedri must fail if it uses a class from :web-app (not in :bedri's own CSS)
         write(project.resolve("bedri/src/main/resources/templates/home.html"), """
                 <div class="flex bedri-hero r-card"></div>
                 """);
-        var bedriFail = GradleRunner.create()
-                .withProjectDir(project.toFile())
-                .withArguments("thimCssUsageCheck", "--isolated-projects", "--stacktrace")
-                .withPluginClasspath()
-                .buildAndFail();
+        var bedriFail = runner.buildAndFail();
         assertTrue(bedriFail.getOutput().contains("Unstyled HTML classes:"), bedriFail.getOutput());
         assertTrue(bedriFail.getOutput().contains("r-card (bedri/src/main/resources/templates/home.html:1)"), bedriFail.getOutput());
 
@@ -445,11 +438,7 @@ class ThimPluginTest {
         write(project.resolve("web-app/src/main/resources/templates/dashboard.html"), """
                 <div class="r-card r-typo wa-stack"></div>
                 """);
-        var webFail = GradleRunner.create()
-                .withProjectDir(project.toFile())
-                .withArguments("thimCssUsageCheck", "--isolated-projects", "--stacktrace")
-                .withPluginClasspath()
-                .buildAndFail();
+        var webFail = runner.buildAndFail();
         assertTrue(webFail.getOutput().contains("r-typo (web-app/src/main/resources/templates/dashboard.html:1)"), webFail.getOutput());
         assertFalse(webFail.getOutput().contains("wa-stack"), webFail.getOutput());
     }
@@ -498,7 +487,7 @@ class ThimPluginTest {
 
         var runner = GradleRunner.create()
                 .withProjectDir(project.toFile())
-                .withArguments("thimIdReferenceCheck", "--isolated-projects", "--stacktrace")
+                .withArguments("thimIdReferenceCheck", "--isolated-projects", "--no-watch-fs", "--stacktrace")
                 .withPluginClasspath();
         var ok = runner.build();
         assertTrue(ok.getOutput().contains("Configuration cache entry stored"), ok.getOutput());

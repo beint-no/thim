@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @State(Scope.Thread)
@@ -78,7 +79,7 @@ public class TemplateCompilerBenchmark {
 
     @Benchmark
     public void expandFragments(Blackhole blackhole) {
-        var expander = new FragmentExpander(parsed);
+        var expander = new FragmentExpander(parsed, Set.of());
         for (var page : pages) blackhole.consume(expander.expand(page, parsed.get(page)));
         blackhole.consume(expander.unusedParameters());
     }

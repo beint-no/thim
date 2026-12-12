@@ -7,6 +7,21 @@ import kotlin.test.assertTrue
 
 class FragmentExpanderTest {
     @Test
+    fun `expanded attributes and children stay independent of the parsed tree`() {
+        val nodes = TemplateParser("home", """<div id="first" hidden class="last"><b>Body</b></div>""").parse()
+        val expander = FragmentExpander(mapOf("home" to nodes))
+        val first = expander.expand("home", nodes).single() as ElementNode
+        assertEquals(listOf("id", "hidden", "class"), first.attributes.keys.toList())
+        first.attributes.clear()
+        first.children.clear()
+
+        val second = expander.expand("home", nodes).single() as ElementNode
+        assertEquals(listOf("id", "hidden", "class"), second.attributes.keys.toList())
+        assertEquals("b", (second.children.single() as ElementNode).name)
+        assertEquals(nodes.single(), second)
+    }
+
+    @Test
     fun `fragment bindings stay independent across repeated expansions`() {
         val templates = mapOf(
             "card" to TemplateParser("card", """<div th:fragment="card(title)" class="card"><span th:text="${'$'}{title}"></span></div>""").parse(),

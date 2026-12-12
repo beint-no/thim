@@ -29,6 +29,7 @@ public class RendererBenchmark {
     private RenderSession session;
     private InboxPage inbox;
     private CatalogPage catalog;
+    private CatalogPage single;
     private PlainPage plain;
 
     @Setup
@@ -36,6 +37,7 @@ public class RendererBenchmark {
         session = new RenderSession();
         inbox = Fixtures.inbox();
         catalog = Fixtures.catalog();
+        single = Fixtures.catalog(1);
         plain = Fixtures.plain();
     }
 
@@ -47,6 +49,11 @@ public class RendererBenchmark {
     @Benchmark
     public void inboxNorwegian(Blackhole blackhole) throws IOException {
         blackhole.consume(session.render(inbox, Locale.forLanguageTag("nb")));
+    }
+
+    @Benchmark
+    public void catalogOne(Blackhole blackhole) throws IOException {
+        blackhole.consume(session.render(single, Locale.ENGLISH));
     }
 
     @Benchmark

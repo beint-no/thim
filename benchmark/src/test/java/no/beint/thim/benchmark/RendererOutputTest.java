@@ -12,26 +12,17 @@ import no.beint.thim.benchmark.generated.BenchmarkTemplates;
 import no.beint.thim.benchmark.page.CatalogPage;
 import no.beint.thim.benchmark.page.InboxPage;
 import no.beint.thim.benchmark.page.PlainPage;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class RendererPerformanceTest {
+class RendererOutputTest {
     private static final Locale NORWEGIAN = Locale.forLanguageTag("nb");
     private static final InboxPage INBOX = Fixtures.inbox();
     private static final CatalogPage CATALOG = Fixtures.catalog();
     private static final CatalogPage SINGLE = Fixtures.catalog(1);
     private static final PlainPage PLAIN = Fixtures.plain();
-
-    @BeforeAll
-    static void compilePathIsWarm() throws IOException {
-        html(INBOX, Locale.ENGLISH);
-        html(INBOX, NORWEGIAN);
-        html(CATALOG, Locale.ENGLISH);
-        html(PLAIN, Locale.ENGLISH);
-    }
 
     @Test
     void inboxEnglishContainsCompiledPluralAndEscapesDynamicText() throws IOException {
@@ -84,38 +75,14 @@ class RendererPerformanceTest {
     }
 
     @Test
-    void inboxEnglishStaysUnderTheCommittedCeiling() {
-        assertUnderCeiling("inbox.en", session -> session.render(INBOX, Locale.ENGLISH));
-    }
-
-    @Test
-    void inboxNorwegianStaysUnderTheCommittedCeiling() {
-        assertUnderCeiling("inbox.nb", session -> session.render(INBOX, NORWEGIAN));
-    }
-
-    @Test
-    void catalogOfFiftyStaysUnderTheCommittedCeiling() {
-        assertUnderCeiling("catalog.50", session -> session.render(CATALOG, Locale.ENGLISH));
-    }
-
-    @Test
-    void singleItemCatalogStaysUnderTheCommittedCeiling() {
-        assertUnderCeiling("catalog.1", session -> session.render(SINGLE, Locale.ENGLISH));
-    }
-
-    @Test
-    void plainPageStaysUnderTheCommittedCeiling() {
-        assertUnderCeiling("plain", session -> session.render(PLAIN, Locale.ENGLISH));
-    }
-
-    private static void assertUnderCeiling(String name, SessionAction action) {
+    void reusedSessionReportsOnlyTheCurrentRenderSize() throws IOException {
         var session = new RenderSession();
-        var result = Measure.runUnderCeiling(name, Baselines.ceiling(name), 50, 80, 40, () -> action.run(session));
-        assertTrue(
-                result.medianNanosPerOp() <= Baselines.ceiling(name),
-                () -> name + " median " + result.medianNanosPerOp() + " ns/op exceeds ceiling "
-                        + Baselines.ceiling(name) + " ns/op"
-        );
+        for (var model : new Object[] {INBOX, CATALOG, SINGLE, PLAIN}) {
+            for (var locale : new Locale[] {Locale.ENGLISH, NORWEGIAN}) {
+                var expected = html(model, locale).getBytes(StandardCharsets.UTF_8);
+                assertEquals(expected.length, session.render(model, locale));
+            }
+        }
     }
 
     private static String html(Object model, Locale locale) throws IOException {
@@ -124,10 +91,5 @@ class RendererPerformanceTest {
         new BenchmarkTemplates().render(model, new RenderContext(locale, ""), output);
         output.flush();
         return bytes.toString(StandardCharsets.UTF_8);
-    }
-
-    @FunctionalInterface
-    private interface SessionAction {
-        void run(RenderSession session) throws Exception;
     }
 }

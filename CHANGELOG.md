@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.2 - 2026-12-12
+
+- Reduce temporary allocations when the compiler expands fragments and components. Generated renderers and runtime APIs are unchanged.
+- Rescan files in TestKit scenarios that edit inputs between builds. Verify rendering with deterministic output assertions and measure speed with JMH.
+
 ## 0.19.1 - 2026-12-12
 
 - `thimCssUsageCheck` counts the `icon` class as used in a module with files in `templates/icons/`, since Thim writes `class="icon"` on every icon it draws. A module whose only use of `.icon` was its old hand-written icon components no longer fails with an unused `icon` class.

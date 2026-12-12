@@ -65,7 +65,7 @@ internal class FragmentExpander(
         node as ElementNode
         if (node.callerContent) return listOf(node)
         if (':' in node.name && !node.name.startsWith("th:")) {
-            val attributes = LinkedHashMap(node.attributes.mapValues { (_, value) -> value?.let { substitute(it, bindings) } })
+            val attributes = expandAttributes(node, bindings)
             return listOf(components.expand(
                 node.copy(attributes = attributes), stack,
                 expandCaller = { content -> content.flatMap { expand(it, template, bindings, stack) } },
@@ -107,9 +107,14 @@ internal class FragmentExpander(
                 listOf(ElementNode("th:block", control, node.location, controlLocations, expanded.toMutableList()))
             }
         }
-        val attributes = LinkedHashMap(node.attributes.mapValues { (_, value) -> value?.let { substitute(it, bindings) } })
-        val children = node.children.flatMap { expand(it, template, bindings, stack) }.toMutableList()
+        val attributes = expandAttributes(node, bindings)
+        val children = node.children.flatMapTo(ArrayList(node.children.size)) { expand(it, template, bindings, stack) }
         return listOf(node.copy(attributes = attributes, children = children))
+    }
+
+    private fun expandAttributes(node: ElementNode, bindings: Map<String, Binding>): LinkedHashMap<String, String?> {
+        if (bindings.isEmpty()) return LinkedHashMap(node.attributes)
+        return node.attributes.mapValuesTo(LinkedHashMap()) { (_, value) -> value?.let { substitute(it, bindings) } }
     }
 
     private fun expand(reference: Reference, parentBindings: Map<String, Binding>, stack: Set<String>): List<Node> {
