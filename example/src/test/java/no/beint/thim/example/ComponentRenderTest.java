@@ -43,8 +43,8 @@ class ComponentRenderTest {
     }
     @Test void iconFilesAreComponentsAndTheGeneratedEnumChoosesOneAtRuntime() throws Exception {
         var html = render(false);
-        var check = "<svg class=\"icon\" data-icon=\"check\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 12 5 5 9-9\"></path></svg>";
-        var arrow = "<svg class=\"icon\" data-icon=\"arrow-up\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 4 5 11h14z\"></path></svg>";
+        var check = "<svg class=\"icon\" data-icon=\"check\" viewBox=\"0 0 24 24\"><path d=\"m5 12 5 5 9-9\"></path></svg>";
+        var arrow = "<svg class=\"icon\" data-icon=\"arrow-up\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 4 5 11h14z\"></path></svg>";
         assertTrue(html.contains("<p>" + check + arrow + check + "</p>"), html);
     }
     @Test void recordPropsAndLoopBindingsProduceSafeContextualUrls() throws Exception {

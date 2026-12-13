@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 - 2026-12-13
+
+- Icons no longer get `aria-hidden="true"`: `<ui:icon-NAME/>` draws the SVG file with only `class="icon"` and `data-icon="NAME"` added, and any other attribute in the file (including its own `aria-hidden`) is kept as written. Each drawn icon is 19 bytes smaller.
+
 ## 0.19.2 - 2026-12-12
 
 - Reduce temporary allocations when the compiler expands fragments and components. Generated renderers and runtime APIs are unchanged.

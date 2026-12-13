@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 /**
  * Icons are files, not configuration: every `icons/NAME.svg` in the templates directory is the component
- * `<ui:icon-NAME/>`, drawn as that `<svg>` with `class="icon" data-icon="NAME" aria-hidden="true"` added. The
+ * `<ui:icon-NAME/>`, drawn as that `<svg>` with `class="icon" data-icon="NAME"` added. The
  * module also gets `enum Icon` in its first model package, one constant per file (`arrow-up.svg` is `ARROW_UP`),
  * so Kotlin can choose an icon at runtime and `<ui:icon th:props="${icon}"/>` draws it through an exhaustive
  * `th:switch`. Whether an icon is used needs the application's bytecode as well as its templates, so the build-wide
@@ -97,9 +97,8 @@ internal class IconSet private constructor(
             attributes["class"] = listOfNotNull("icon", svg.attributes["class"]).joinToString(" ")
             attributes["data-icon"] = name
             svg.attributes.forEach { (key, value) ->
-                if (key !in setOf("xmlns", "class", "data-icon", "aria-hidden")) attributes[key] = value
+                if (key !in setOf("xmlns", "class", "data-icon")) attributes[key] = value
             }
-            attributes["aria-hidden"] = "true"
             return svg.copy(attributes = attributes)
         }
 
