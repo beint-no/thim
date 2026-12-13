@@ -215,7 +215,7 @@ linking, scoped CSS, automatic asset loading, or client hydration.
 
 An icon is a file, with no setting: `templates/icons/arrow-up.svg` (one `<svg>`, for
 example straight from `npx svgo`) is the component `<ui:icon-arrow-up/>`. It renders
-that SVG without `xmlns` and with `class="icon" data-icon="arrow-up" aria-hidden="true"`
+that SVG without `xmlns` and with `class="icon" data-icon="arrow-up"`
 added; style icons through `.icon`. File names are lowercase letters and digits
 separated by single hyphens.
 
