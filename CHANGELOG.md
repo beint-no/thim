@@ -174,7 +174,7 @@ Templates under `templates/email/` are email documents and may carry `style` att
   The module-local unused check that previously ran at compile time is replaced by the
   build-wide `thimMessageUsageCheck`.
 - Record the measurements behind these changes, and the buffer and text-encoding ideas
-  that were rejected, in [the performance audit](PERFORMANCE_AUDIT.md).
+  that were rejected, in [the performance audit](https://github.com/beint-no/thim/blob/f5c44d30ddffb3cd9773d85cb5fb3287d089342a/PERFORMANCE_AUDIT.md).
 
 ## 0.11.1
 
@@ -210,4 +210,4 @@ Templates under `templates/email/` are email documents and may carry `style` att
 
 The runtime and Spring adapter retain their public signatures. Release preflight includes clean builds
 of ReAI, Utin, Eteo, and Ecomtools, identical generated output, and before/after packaged renderer checks.
-See [the performance audit](PERFORMANCE_AUDIT.md) for measurements and validation scope.
+See [the performance audit](https://github.com/beint-no/thim/blob/f5c44d30ddffb3cd9773d85cb5fb3287d089342a/PERFORMANCE_AUDIT.md) for measurements and validation scope.
