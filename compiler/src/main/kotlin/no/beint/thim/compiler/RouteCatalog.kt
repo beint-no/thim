@@ -277,7 +277,10 @@ internal class RouteCatalog(
 
         private fun paths(annotation: KSAnnotation): List<String> {
             val values = annotation.arguments
-                .filter { it.name?.asString() in setOf("value", "path") }
+                .filter {
+                    val argName = it.name?.asString()
+                    argName == "value" || argName == "path"
+                }
                 .flatMap { argument ->
                     when (val value = argument.value) {
                         is String -> listOf(value)
@@ -308,7 +311,10 @@ internal class RouteCatalog(
                 val annotation = parameter.annotations.firstOrNull { it.matches(annotationName) }
                     ?: return@mapNotNull null
                 val explicitName = annotation.arguments
-                    .filter { it.name?.asString() in setOf("name", "value") }
+                    .filter {
+                        val argName = it.name?.asString()
+                        argName == "name" || argName == "value"
+                    }
                     .mapNotNull { it.value as? String }
                     .firstOrNull(String::isNotBlank)
                 val name = explicitName ?: parameter.name?.asString() ?: return@mapNotNull null

@@ -21,8 +21,11 @@ internal class FragmentExpander(
     private val used = mutableSetOf<String>()
     private val identifiers = mutableMapOf<String, Regex>()
 
-    fun expand(template: String, nodes: List<Node>): List<Node> =
-        nodes.flatMap { expand(it, template, emptyMap(), emptySet()) }
+    fun expand(template: String, nodes: List<Node>): List<Node> {
+        val out = ArrayList<Node>(nodes.size)
+        for (node in nodes) expandInto(node, template, emptyMap(), emptySet(), out)
+        return out
+    }
 
     fun unusedFragments(): List<String> = fragments.flatMap { (template, defined) ->
         defined.keys.filterNot { "$template::$it" in used }.map { "$template :: $it" }
@@ -55,22 +58,38 @@ internal class FragmentExpander(
         }
     }
 
-    private fun expand(
+    private fun expandInto(
         node: Node,
         template: String,
         bindings: Map<String, Binding>,
         stack: Set<String>,
-    ): List<Node> {
-        if (node is RawNode) return listOf(node)
+        out: MutableList<Node>,
+    ) {
+        if (node is RawNode) {
+            out += node
+            return
+        }
         node as ElementNode
-        if (node.callerContent) return listOf(node)
+        if (node.callerContent) {
+            out += node
+            return
+        }
         if (':' in node.name && !node.name.startsWith("th:")) {
             val attributes = expandAttributes(node, bindings)
-            return listOf(components.expand(
+            out += components.expand(
                 node.copy(attributes = attributes), stack,
-                expandCaller = { content -> content.flatMap { expand(it, template, bindings, stack) } },
-                expandDefinition = { origin, content, nested -> content.flatMap { expand(it, origin, emptyMap(), nested) } },
-            ))
+                expandCaller = { content ->
+                    val expanded = ArrayList<Node>(content.size)
+                    for (child in content) expandInto(child, template, bindings, stack, expanded)
+                    expanded
+                },
+                expandDefinition = { origin, content, nested ->
+                    val expanded = ArrayList<Node>(content.size)
+                    for (child in content) expandInto(child, origin, emptyMap(), nested, expanded)
+                    expanded
+                },
+            )
+            return
         }
         requireDiagnostic(
             node.attributes.keys.none { it in componentDirectives },
@@ -80,7 +99,7 @@ internal class FragmentExpander(
         if (replacement != null) {
             val unexpected = node.attributes.keys.filter { it.startsWith("th:") && it !in replaceDirectives }
             requireDiagnostic(unexpected.isEmpty(), "THIM-REPLACE-ATTRIBUTE", node.location) {
-                "th:replace only combines with th:if, th:unless, and th:each; remove $unexpected"
+                "th:replace only combines with th:if, th:unless, th:each, and th:case; remove $unexpected"
             }
             val control = LinkedHashMap<String, String?>()
             val controlLocations = linkedMapOf<String, SourceLocation>()
@@ -94,30 +113,41 @@ internal class FragmentExpander(
                     innerBindings = innerBindings - loopVariable
                 }
             }
-            for (directive in listOf("th:if", "th:unless", "th:case")) {
+            for (directive in replaceControlDirectives) {
                 if (directive in node.attributes) {
                     control[directive] = node.attributes[directive]?.let { substitute(it, innerBindings) }
                     node.attributeLocations[directive]?.let { controlLocations[directive] = it }
                 }
             }
-            val expanded = expand(reference(substitute(replacement, innerBindings), template, innerBindings), innerBindings, stack)
-            return if (control.isEmpty()) {
-                expanded
+            val reference = reference(substitute(replacement, innerBindings), template, innerBindings)
+            if (control.isEmpty()) {
+                expandReferenceInto(reference, innerBindings, stack, out)
             } else {
-                listOf(ElementNode("th:block", control, node.location, controlLocations, expanded.toMutableList()))
+                val expanded = ArrayList<Node>()
+                expandReferenceInto(reference, innerBindings, stack, expanded)
+                out += ElementNode("th:block", control, node.location, controlLocations, expanded)
             }
+            return
         }
         val attributes = expandAttributes(node, bindings)
-        val children = node.children.flatMapTo(ArrayList(node.children.size)) { expand(it, template, bindings, stack) }
-        return listOf(node.copy(attributes = attributes, children = children))
+        val children = ArrayList<Node>(node.children.size)
+        for (child in node.children) expandInto(child, template, bindings, stack, children)
+        out += node.copy(attributes = attributes, children = children)
     }
 
     private fun expandAttributes(node: ElementNode, bindings: Map<String, Binding>): LinkedHashMap<String, String?> {
-        if (bindings.isEmpty()) return LinkedHashMap(node.attributes)
-        return node.attributes.mapValuesTo(LinkedHashMap()) { (_, value) -> value?.let { substitute(it, bindings) } }
+        if (bindings.isEmpty() || node.attributes.isEmpty()) return LinkedHashMap(node.attributes)
+        return node.attributes.mapValuesTo(LinkedHashMap(node.attributes.size * 2)) { (_, value) ->
+            value?.let { substitute(it, bindings) }
+        }
     }
 
-    private fun expand(reference: Reference, parentBindings: Map<String, Binding>, stack: Set<String>): List<Node> {
+    private fun expandReferenceInto(
+        reference: Reference,
+        parentBindings: Map<String, Binding>,
+        stack: Set<String>,
+        out: MutableList<Node>,
+    ) {
         val key = "${reference.template}::${reference.name}"
         require(key !in stack) { "Recursive fragment composition: ${(stack + key).joinToString(" -> ")}" }
         val fragment = fragments[reference.template]?.get(reference.name)
@@ -146,7 +176,7 @@ internal class FragmentExpander(
             fragment.element.attributeLocations,
             fragment.element.children.toMutableList(),
         )
-        return expand(copy, fragment.template, parentBindings + localBindings, stack + key)
+        expandInto(copy, fragment.template, parentBindings + localBindings, stack + key, out)
     }
 
     private fun binding(value: String, origin: String, bindings: Map<String, Binding>): Binding {
@@ -212,7 +242,7 @@ internal class FragmentExpander(
     private fun substituteExpression(expression: String, bindings: Map<String, Binding>): String {
         var result = expression
         bindings.forEach { (name, binding) ->
-            if (binding is ValueBinding) {
+            if (binding is ValueBinding && name in result) {
                 val replacement = binding.value
                     .takeIf { it.startsWith("\${") && it.endsWith('}') }
                     ?.substring(2, binding.value.length - 1)
@@ -241,38 +271,38 @@ internal class FragmentExpander(
         val result = mutableListOf<String>()
         var braces = 0
         var parentheses = 0
-        var quote: Char? = null
+        var quote = '\u0000'
         var start = 0
         value.forEachIndexed { index, character ->
             when {
-                quote == null && character in charArrayOf('\'', '"') -> quote = character
-                quote == character -> quote = null
-                quote == null && character == '{' -> braces++
-                quote == null && character == '}' -> braces--
-                quote == null && character == '(' -> parentheses++
-                quote == null && character == ')' -> parentheses--
-                quote == null && character == ',' && braces == 0 && parentheses == 0 -> {
+                quote == '\u0000' && (character == '\'' || character == '"') -> quote = character
+                quote == character -> quote = '\u0000'
+                quote == '\u0000' && character == '{' -> braces++
+                quote == '\u0000' && character == '}' -> braces--
+                quote == '\u0000' && character == '(' -> parentheses++
+                quote == '\u0000' && character == ')' -> parentheses--
+                quote == '\u0000' && character == ',' && braces == 0 && parentheses == 0 -> {
                     result += value.substring(start, index).trim()
                     start = index + 1
                 }
             }
             require(braces >= 0 && parentheses >= 0) { "$context: unbalanced fragment arguments" }
         }
-        require(quote == null && braces == 0 && parentheses == 0) { "$context: unbalanced fragment arguments" }
+        require(quote == '\u0000' && braces == 0 && parentheses == 0) { "$context: unbalanced fragment arguments" }
         result += value.substring(start).trim()
         return result
     }
 
     private fun topLevelAssignment(value: String): Pair<String, String>? {
         var braces = 0
-        var quote: Char? = null
+        var quote = '\u0000'
         value.forEachIndexed { index, character ->
             when {
-                quote == null && character in charArrayOf('\'', '"') -> quote = character
-                quote == character -> quote = null
-                quote == null && character == '{' -> braces++
-                quote == null && character == '}' -> braces--
-                quote == null && braces == 0 && character == '=' -> {
+                quote == '\u0000' && (character == '\'' || character == '"') -> quote = character
+                quote == character -> quote = '\u0000'
+                quote == '\u0000' && character == '{' -> braces++
+                quote == '\u0000' && character == '}' -> braces--
+                quote == '\u0000' && braces == 0 && character == '=' -> {
                     val name = value.substring(0, index).trim()
                     require(name.matches(identifierPattern)) { "Invalid named fragment argument '$name'" }
                     return name to value.substring(index + 1).trim()
@@ -309,6 +339,7 @@ internal class FragmentExpander(
     private companion object {
         val componentDirectives = setOf("th:slot", "th:fill", "th:props", "th:component")
         val replaceDirectives = setOf("th:replace", "th:if", "th:unless", "th:case", "th:each", "th:fragment")
+        val replaceControlDirectives = listOf("th:if", "th:unless", "th:case")
         val identifierPattern = Regex("[A-Za-z_][A-Za-z0-9_-]*")
         val variablePattern = Regex("\\$\\{([A-Za-z_][A-Za-z0-9_]*)}")
     }

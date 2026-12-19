@@ -34,6 +34,7 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
     private static final Set<String> HTML_EXTENSIONS = Set.of("html", "htm");
     private static final Set<String> JS_EXTENSIONS = Set.of("js", "jsx", "mjs", "cjs", "ts", "tsx");
     private static final Set<String> JVM_EXTENSIONS = Set.of("kt", "kts", "java");
+    private static final String[] EXPRESSION_MARKERS = {"${", "#{", "*{", "@{"};
 
     private static final Pattern SIMPLE_ID = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern SIMPLE_HASH_ID = Pattern.compile("#([A-Za-z0-9_-]+)");
@@ -101,21 +102,25 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
             var path = file.toPath();
             if (!file.isFile() || ThimCssUsageCheck.nodeModulesPath(path)) continue;
             var ext = ThimCssUsageCheck.extension(path);
+            var isHtml = HTML_EXTENSIONS.contains(ext);
+            var isJs = !isHtml && JS_EXTENSIONS.contains(ext);
+            var isJvm = !isHtml && !isJs && JVM_EXTENSIONS.contains(ext);
+            if (!isHtml && !isJs && !isJvm) continue;
             var relative = ThimCssUsageCheck.relativePath(root, path);
             var content = Files.readString(path, StandardCharsets.UTF_8);
 
-            if (HTML_EXTENSIONS.contains(ext)) {
+            if (isHtml) {
                 var scan = HtmlTagScanner.scan(content);
                 collectHtmlDeclaredIds(scan, declaredIds, declaredPrefixes);
                 if (!ThimCssUsageCheck.ignoredCssPath(path) && shouldEnforce(relative, manifests)) {
                     collectHtmlIdReferences(relative, scan, references);
                 }
-            } else if (JS_EXTENSIONS.contains(ext)) {
+            } else if (isJs) {
                 collectJsDeclaredIds(content, declaredIds, declaredPrefixes);
                 if (!ThimCssUsageCheck.ignoredCssPath(path) && shouldEnforce(relative, manifests)) {
                     collectJsIdReferences(relative, content, 1, references);
                 }
-            } else if (JVM_EXTENSIONS.contains(ext)) {
+            } else {
                 collectJvmDeclaredIds(content, declaredIds, declaredPrefixes);
             }
         }
@@ -385,7 +390,7 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
         var length = js.length();
         var index = 0;
         var line = startLine;
-        Character quote = null;
+        char quote = 0;
         while (index < length) {
             var ch = js.charAt(index);
             if (ch == '\n') {
@@ -393,12 +398,12 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
                 index++;
                 continue;
             }
-            if (quote != null) {
+            if (quote != 0) {
                 if (ch == '\\' && index + 1 < length) {
                     if (js.charAt(index + 1) == '\n') line++;
                     index += 2;
                 } else {
-                    if (ch == quote) quote = null;
+                    if (ch == quote) quote = 0;
                     index++;
                 }
                 continue;
@@ -497,7 +502,7 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
 
     private static int firstExpressionIndex(String value) {
         var min = -1;
-        for (var marker : List.of("${", "#{", "*{", "@{")) {
+        for (var marker : EXPRESSION_MARKERS) {
             var idx = value.indexOf(marker);
             if (idx >= 0 && (min < 0 || idx < min)) min = idx;
         }
@@ -508,16 +513,16 @@ public abstract class ThimIdReferenceCheck extends DefaultTask {
         var out = new StringBuilder(source.length());
         var length = source.length();
         var index = 0;
-        Character quote = null;
+        char quote = 0;
         while (index < length) {
             var ch = source.charAt(index);
-            if (quote != null) {
+            if (quote != 0) {
                 out.append(ch);
                 if (ch == '\\' && index + 1 < length) {
                     out.append(source.charAt(index + 1));
                     index += 2;
                 } else {
-                    if (ch == quote) quote = null;
+                    if (ch == quote) quote = 0;
                     index++;
                 }
             } else if (source.startsWith("//", index)) {

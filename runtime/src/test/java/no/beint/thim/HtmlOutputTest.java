@@ -79,6 +79,38 @@ class HtmlOutputTest {
     }
 
     @Test
+    void encodesSafeHtmlAcrossBufferBoundaries() throws IOException {
+        var html = "<p>æøå — 日本語 😀 & \"ok\"</p>";
+        var expected = html.getBytes(StandardCharsets.UTF_8);
+        for (var bufferSize = 4; bufferSize <= 24; bufferSize++) {
+            var bytes = new ByteArrayOutputStream();
+            var output = new HtmlOutput(bytes, bufferSize);
+            output.raw(new SafeHtml(html));
+            output.flush();
+            assertEquals(new String(expected, StandardCharsets.UTF_8), bytes.toString(StandardCharsets.UTF_8),
+                    "bufferSize=" + bufferSize);
+        }
+        var lone = new ByteArrayOutputStream();
+        var loneOut = new HtmlOutput(lone, 4);
+        loneOut.raw(new SafeHtml("a\uD800b"));
+        loneOut.flush();
+        assertEquals("a?b", lone.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void escapesAllHtmlSpecialsAcrossBufferBoundaries() throws IOException {
+        var input = "a=b?c@d&e<f>g'h\"iæ😀\uD800z";
+        var expected = "a=b?c@d&amp;e&lt;f&gt;g&#39;h&quot;iæ😀\uFFFDz";
+        for (var bufferSize = 4; bufferSize <= 24; bufferSize++) {
+            var bytes = new ByteArrayOutputStream();
+            var output = new HtmlOutput(bytes, bufferSize);
+            output.text(input);
+            output.flush();
+            assertEquals(expected, bytes.toString(StandardCharsets.UTF_8), "bufferSize=" + bufferSize);
+        }
+    }
+
+    @Test
     void mixesIntegerAndUtf8OutputAtEveryBufferOffset() throws IOException {
         var values = new long[] {0, 9, 10, 99, 100, -1, -10, Integer.MIN_VALUE, Integer.MAX_VALUE,
                 Long.MIN_VALUE, Long.MAX_VALUE, -Long.MAX_VALUE};

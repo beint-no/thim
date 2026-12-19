@@ -97,7 +97,7 @@ internal class IconSet private constructor(
             attributes["class"] = listOfNotNull("icon", svg.attributes["class"]).joinToString(" ")
             attributes["data-icon"] = name
             svg.attributes.forEach { (key, value) ->
-                if (key !in setOf("xmlns", "class", "data-icon")) attributes[key] = value
+                if (key != "xmlns" && key != "class" && key != "data-icon") attributes[key] = value
             }
             return svg.copy(attributes = attributes)
         }

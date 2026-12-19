@@ -32,7 +32,9 @@ public final class UrlEncoding {
             return;
         }
         if (value instanceof Iterable<?> values) {
-            values.forEach(element -> appendQuery(url, name, element));
+            for (var element : values) {
+                appendQuery(url, name, element);
+            }
             return;
         }
         if (value.getClass().isArray()) {
@@ -41,10 +43,10 @@ public final class UrlEncoding {
             }
             return;
         }
-        url.append(url.indexOf("?") < 0 ? '?' : '&')
-                .append(encode(name))
-                .append('=')
-                .append(encode(stringValue(value)));
+        url.append(url.indexOf("?") < 0 ? '?' : '&');
+        appendEncoded(url, name);
+        url.append('=');
+        appendEncoded(url, stringValue(value));
     }
 
     private static String stringValue(Object value) {
@@ -88,6 +90,21 @@ public final class UrlEncoding {
      */
     private static String encodeFrom(String value, int start) {
         var output = new StringBuilder(value.length() + 16);
+        appendEncodedFrom(output, value, start);
+        return output.toString();
+    }
+
+    private static void appendEncoded(StringBuilder output, String value) {
+        for (var index = 0; index < value.length(); index++) {
+            if (!unreserved(value.charAt(index))) {
+                appendEncodedFrom(output, value, index);
+                return;
+            }
+        }
+        output.append(value);
+    }
+
+    private static void appendEncodedFrom(StringBuilder output, String value, int start) {
         output.append(value, 0, start);
         for (var index = start; index < value.length(); index++) {
             var character = value.charAt(index);
@@ -126,7 +143,6 @@ public final class UrlEncoding {
                 percent(output, 0x80 | character & 0x3f);
             }
         }
-        return output.toString();
     }
 
     private static boolean unreserved(char character) {

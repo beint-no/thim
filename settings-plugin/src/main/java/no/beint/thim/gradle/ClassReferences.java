@@ -53,8 +53,6 @@ record ClassReferences(String className, Set<Member> methods, Set<Member> fields
                     (tags[index] == 9 ? fields : methods).add(member);
                 } else if (tags[index] == 1) {
                     strings.add((String) entries[index]);
-                } else if (tags[index] == 8) {
-                    strings.add((String) entries[(int) entries[index]]);
                 }
             }
             return new ClassReferences(className, methods, fields, strings);

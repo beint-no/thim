@@ -109,8 +109,8 @@ internal class DocumentChecker(private val warn: (String) -> Unit) {
     }
 
     private fun checkTokens(node: ElementNode, attribute: String, ids: Set<String>, list: Boolean) {
-        if ("th:$attribute" in node.attributes) return
         val value = node.attributes[attribute] ?: return
+        if ("th:$attribute" in node.attributes) return
         val tokens = if (list) value.split(whitespace).filter(String::isNotEmpty) else listOf(value.trim())
         tokens.forEach { token ->
             if (token !in ids) {

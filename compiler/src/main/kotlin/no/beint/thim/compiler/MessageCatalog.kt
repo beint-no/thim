@@ -163,7 +163,7 @@ internal class MessageCatalog private constructor(
             val localeDefinitions = linkedMapOf<String, Map<String, MessageValue>>()
             canonicalSupported.forEach { locale ->
                 val localeDirectory = directory.resolve(locale)
-                localeDefinitions[locale] = readLocale(localeDirectory, locale, localeFiles.getValue(locale))
+                localeDefinitions[locale] = readLocale(localeDirectory, localeFiles.getValue(locale))
             }
 
             val base = localeDefinitions.getValue(canonicalDefault)
@@ -219,7 +219,7 @@ internal class MessageCatalog private constructor(
             }
         }
 
-        private fun readLocale(directory: Path, locale: String, files: List<Path>): Map<String, MessageValue> {
+        private fun readLocale(directory: Path, files: List<Path>): Map<String, MessageValue> {
             val definitions = linkedMapOf<String, MessageValue>()
             files.forEach { file ->
                 val relative = directory.relativize(file)
@@ -307,10 +307,10 @@ internal class MessageCatalog private constructor(
 
         private fun selection(path: Path, mapping: MappingNode, entries: Map<String, Node>): MessageSelection {
             val metadata = entries.keys.filter { it.startsWith('_') }
-            require(metadata.size == 1 && metadata.single() in setOf("_plural", "_select")) {
+            val metadataName = metadata.singleOrNull()
+            require(metadataName == "_plural" || metadataName == "_select") {
                 problem(path, mapping, "message definition needs exactly one of _plural or _select")
             }
-            val metadataName = metadata.single()
             val selectorNode = entries.getValue(metadataName)
             requireNode(selectorNode, NodeType.SCALAR, path, "$metadataName must name an argument")
             val argument = (selectorNode as ScalarNode).value

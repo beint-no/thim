@@ -70,17 +70,19 @@ public abstract class ThimMessageUsageCheck extends DefaultTask {
             }
         }
 
-        for (var path : classFiles.stream().distinct().sorted().toList()) {
-            var classUsage = ClassReferences.read(path);
-            if (isGeneratedMessageClass(classUsage.className(), generatedClasses)) continue;
-            for (var method : classUsage.methods()) {
-                for (var identity : methods.getOrDefault(method, List.of())) {
-                    catalogs.get(identity.catalogId()).used.add(identity.key());
+        if (!manifests.isEmpty()) {
+            for (var path : classFiles.stream().distinct().sorted().toList()) {
+                var classUsage = ClassReferences.read(path);
+                if (isGeneratedMessageClass(classUsage.className(), generatedClasses)) continue;
+                for (var method : classUsage.methods()) {
+                    for (var identity : methods.getOrDefault(method, List.of())) {
+                        catalogs.get(identity.catalogId()).used.add(identity.key());
+                    }
                 }
-            }
-            for (var reference : classUsage.strings()) {
-                for (var identity : references.getOrDefault(reference, List.of())) {
-                    catalogs.get(identity.catalogId()).used.add(identity.key());
+                for (var reference : classUsage.strings()) {
+                    for (var identity : references.getOrDefault(reference, List.of())) {
+                        catalogs.get(identity.catalogId()).used.add(identity.key());
+                    }
                 }
             }
         }

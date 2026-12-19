@@ -27,10 +27,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 @CacheableTask
 public abstract class ThimCssModuleManifest extends DefaultTask {
     private static final String HEADER = "thim-css-module-manifest\t1";
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     @Input
     public abstract Property<String> getModulePath();
@@ -160,7 +162,7 @@ public abstract class ThimCssModuleManifest extends DefaultTask {
                     if (tag.attributes().containsKey("th:class")) continue;
                     var classAttr = tag.attributes().get("class");
                     if (classAttr == null || classAttr.value() == null) continue;
-                    for (var token : classAttr.value().split("\\s+")) {
+                    for (var token : WHITESPACE.split(classAttr.value())) {
                         if (token.isEmpty() || isDynamicExpression(token)) continue;
                         templateClasses.add("templateClass\t" + token + "\t" + relative + "\t" + classAttr.line());
                     }

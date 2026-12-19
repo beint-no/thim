@@ -7,10 +7,14 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.File;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThimSettingsPluginTest {
@@ -46,5 +50,31 @@ class ThimSettingsPluginTest {
         assertTrue(runner.build().getOutput().contains("BUILD SUCCESSFUL"));
         assertTrue(runner.build().getOutput().contains("Reusing configuration cache"));
         assertTrue(Files.isRegularFile(project.resolve("consumer/build/classes/kotlin/main/Consumer.class")));
+    }
+
+    @Test
+    void cssParserHandlesOutOfRangeHexEscapesAndEscapedStringNewlines() {
+        var parsed = ThimCssUsageCheck.parseCss(".\\ffffff a { color: red; } .\\000000 { color: blue; }");
+        assertTrue(parsed.classes().contains("\uFFFDa"));
+        assertTrue(parsed.classes().contains("\uFFFD"));
+
+        var important = ThimCssUsageCheck.importantLines("""
+                .a {
+                    content: "line1\\
+                line2";
+                    color: red !important;
+                }
+                """);
+        assertEquals(List.of(4), important);
+
+        var tokens = new LinkedHashSet<String>();
+        var prefixes = new LinkedHashSet<String>();
+        ThimCssUsageCheck.collectLiterals("const s = \"r-row- item- a-b- \\\"quoted\\\" c\"; const u = \"unterminated", tokens, prefixes);
+        assertTrue(tokens.contains("r-row-"));
+        assertTrue(prefixes.contains("r-row-"));
+        assertFalse(prefixes.contains("item-"));
+        assertFalse(prefixes.contains("a-b-"));
+        assertTrue(tokens.contains("quoted"));
+        assertTrue(tokens.contains("unterminated"));
     }
 }

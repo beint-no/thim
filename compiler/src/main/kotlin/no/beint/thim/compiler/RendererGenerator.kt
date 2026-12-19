@@ -11,6 +11,7 @@ import com.google.devtools.ksp.symbol.Nullability
 import com.google.devtools.ksp.symbol.Variance
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
+import java.util.IdentityHashMap
 
 /**
  * One renderer class. Its static UTF-8 content lives in the shared [StaticContent] of the
@@ -48,6 +49,7 @@ internal class RendererGenerator(
     private var formErrors: ResolvedPath? = null
     private var hasMessageLocale = false
     private val pendingHelpers = ArrayDeque<RenderHelper>()
+    private val renderWeights = IdentityHashMap<Node, Int>()
     val errors = mutableListOf<String>()
     private val usedRootProperties = mutableMapOf<String, MutableSet<String>>()
     private val propertyCache = mutableMapOf<PropertyKey, Property?>()
@@ -93,6 +95,7 @@ internal class RendererGenerator(
         generatedVariable = 0
         generatedHelper = 0
         pendingHelpers.clear()
+        renderWeights.clear()
 
         // Nested in its file's holder class: javac's auxiliary-class lint (fatal under -Werror)
         // rejects package-private top-level classes referenced from another source file.
@@ -156,7 +159,6 @@ internal class RendererGenerator(
         val location = attributeLocation(element, "th:switch")
         val value = scope.resolve(
             Expressions.path(switch, diagnosticContext(location, "THIM-EXPRESSION-SYNTAX", "th:switch")),
-            diagnosticContext(location, "THIM-PROPERTY-UNKNOWN", "th:switch"),
             location,
         )
         val declaration = value.type.declaration as? KSClassDeclaration
@@ -214,12 +216,14 @@ internal class RendererGenerator(
     }
 
     private fun partition(nodes: List<Node>): List<List<Node>>? {
-        if (nodes.sumOf { it.renderWeight() } <= MAX_RENDER_PART_WEIGHT) return null
+        var totalWeight = 0
+        for (node in nodes) totalWeight += renderWeight(node)
+        if (totalWeight <= MAX_RENDER_PART_WEIGHT) return null
         val result = mutableListOf<List<Node>>()
         var current = mutableListOf<Node>()
         var currentWeight = 0
-        nodes.forEach { node ->
-            val weight = node.renderWeight()
+        for (node in nodes) {
+            val weight = renderWeight(node)
             if (weight > 0 && currentWeight > 0 && currentWeight + weight > MAX_RENDER_PART_WEIGHT) {
                 result += current
                 current = mutableListOf()
@@ -230,6 +234,25 @@ internal class RendererGenerator(
         }
         if (current.isNotEmpty()) result += current
         return result.takeIf { it.size > 1 }
+    }
+
+    private fun renderWeight(node: Node): Int {
+        if (node is RawNode) return 0
+        renderWeights[node]?.let { return it }
+        node as ElementNode
+        var weight = 1
+        for (expression in node.attributes.values) {
+            if (expression == null) continue
+            val trimmed = expression.trim()
+            weight += when {
+                trimmed.startsWith("#{") -> 12
+                trimmed.startsWith("@{") -> 8
+                else -> 4
+            }
+        }
+        for (child in node.children) weight += renderWeight(child)
+        renderWeights[node] = weight
+        return weight
     }
 
     private fun renderNode(node: Node, scope: Scope, code: CodeWriter, context: String) {
@@ -254,7 +277,6 @@ internal class RendererGenerator(
     }
 
     private fun renderElement(element: ElementNode, parentScope: Scope, code: CodeWriter, context: String) {
-        val location = "${element.location} THIM-TEMPLATE-ELEMENT <$context:${element.name}>"
         val attributes = element.attributes
         val unsupported = attributes.keys.filter { it in unsupportedAttributes }
         requireDiagnostic(unsupported.isEmpty(), "THIM-ATTRIBUTE-UNSUPPORTED", element.location) {
@@ -307,7 +329,6 @@ internal class RendererGenerator(
                     match.groupValues[2],
                     diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:each")
                 ),
-                diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:each"),
                 attributeLocation,
             )
             requireDiagnostic(!collection.nullable, "THIM-EACH-NULLABLE", attributeLocation) {
@@ -341,7 +362,6 @@ internal class RendererGenerator(
                         condition,
                         diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:if")
                     ),
-                    diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:if"),
                     attributeLocation,
                 )
                 requireDiagnostic(
@@ -367,7 +387,6 @@ internal class RendererGenerator(
                         condition,
                         diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:unless")
                     ),
-                    diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:unless"),
                     attributeLocation,
                 )
                 requireDiagnostic(
@@ -386,7 +405,8 @@ internal class RendererGenerator(
             if (component.expression == null) {
                 scope = scope.forComponent(null, null)
             } else {
-                val resolved = scope.resolve(Expressions.path(component.expression, location), location, element.location)
+                val location = "${element.location} THIM-TEMPLATE-ELEMENT <$context:${element.name}>"
+                val resolved = scope.resolve(Expressions.path(component.expression, location), element.location)
                 requireDiagnostic(!resolved.nullable && resolved.type.declaration.qualifiedName?.asString() == component.type && resolved.type.arguments.isEmpty(),
                     "THIM-COMPONENT-PROPS-TYPE", element.location) {
                     "<${component.name}> requires non-null ${component.type}, found ${resolved.type}"
@@ -413,7 +433,6 @@ internal class RendererGenerator(
                     objectExpression,
                     diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:object")
                 ),
-                diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:object"),
                 attributeLocation,
             )
             requireDiagnostic(!resolved.nullable, "THIM-OBJECT-NULLABLE", attributeLocation) {
@@ -465,7 +484,6 @@ internal class RendererGenerator(
                         element,
                         scope,
                         code,
-                        location,
                     )
                 }
             }
@@ -478,7 +496,7 @@ internal class RendererGenerator(
             }
         }
         requireDiagnostic(!transparent || "th:field" !in attributes, "THIM-FIELD-ELEMENT", element.location) {
-            "th:field is only supported on <input> and <textarea> elements"
+            "th:field is only supported on <input>, <textarea>, and <select> elements"
         }
 
         val text = attributes["th:text"]
@@ -513,7 +531,6 @@ internal class RendererGenerator(
                         safeHtml,
                         diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:utext")
                     ),
-                    diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:utext"),
                     attributeLocation,
                 )
                 requireDiagnostic(
@@ -541,7 +558,6 @@ internal class RendererGenerator(
                     requireNotNull(text),
                     diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:text")
                 ),
-                diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:text"),
                 attributeLocation,
             )
             requireRenderableText(value.type, attributeLocation, "th:text")
@@ -558,7 +574,6 @@ internal class RendererGenerator(
         element: ElementNode,
         scope: Scope,
         code: CodeWriter,
-        context: String,
     ) {
         val attributeLocation = attributeLocation(element, "th:$name")
         requireDiagnostic(!name.startsWith("on"), "THIM-CONTEXT-UNSUPPORTED", attributeLocation) {
@@ -577,7 +592,6 @@ internal class RendererGenerator(
                     expression,
                     diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:$name")
                 ),
-                diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:$name"),
                 attributeLocation,
             )
             requireDiagnostic(
@@ -654,7 +668,6 @@ internal class RendererGenerator(
                         expression,
                         diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:$name")
                     ),
-                    diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:$name"),
                     attributeLocation,
                 )
                 val typeName = value.type.declaration.qualifiedName?.asString()
@@ -714,7 +727,7 @@ internal class RendererGenerator(
     private fun renderField(element: ElementNode, expression: String, scope: Scope, code: CodeWriter): FieldExpansion? {
         val attributeLocation = attributeLocation(element, "th:field")
         requireDiagnostic(
-            element.name in setOf("input", "textarea", "select"),
+            element.name in fieldElements,
             "THIM-FIELD-ELEMENT",
             attributeLocation
         ) {
@@ -730,10 +743,7 @@ internal class RendererGenerator(
                 element.attributes["type"]?.trim()?.lowercase() ?: "text"
             }
         }
-        val conflicts = buildList {
-            addAll(listOf("id", "name", "th:id", "th:name", "th:value", "th:text", "th:utext"))
-            if (control != "radio") add("value")
-        }.filter { it in element.attributes }
+        val conflicts = fieldConflictAttributes.filter { (control != "radio" || it != "value") && it in element.attributes }
         requireDiagnostic(conflicts.isEmpty(), "THIM-FIELD-CONFLICT", attributeLocation) {
             "th:field generates id, name, and the value; remove $conflicts"
         }
@@ -891,7 +901,6 @@ internal class RendererGenerator(
                         dynamic,
                         diagnosticContext(attributeLocation, "THIM-EXPRESSION-SYNTAX", "th:value")
                     ),
-                    diagnosticContext(attributeLocation, "THIM-PROPERTY-UNKNOWN", "th:value"),
                     attributeLocation,
                 )
                 "String.valueOf(${resolved.code}).equals(String.valueOf(${bound.code}))"
@@ -921,7 +930,7 @@ internal class RendererGenerator(
 
     private fun formMethod(element: ElementNode): String {
         val method = element.attributes["method"]?.trim()?.lowercase() ?: "get"
-        return if (method in setOf("get", "post")) method else "get"
+        return if (method == "get" || method == "post") method else "get"
     }
 
     private fun renderMessage(
@@ -933,11 +942,7 @@ internal class RendererGenerator(
     ) {
         val definition = catalog.use(expression.key, expression.arguments.keys, context)
         val arguments = expression.arguments.mapValues { (name, path) ->
-            val resolved = scope.resolve(
-                path,
-                diagnosticContext(location, "THIM-PROPERTY-UNKNOWN", "message argument '$name'"),
-                location
-            )
+            val resolved = scope.resolve(path, location)
             requireDiagnostic(!resolved.nullable, "THIM-MESSAGE-ARGUMENT-NULLABLE", location) {
                 "message argument '$name' cannot be nullable"
             }
@@ -1078,7 +1083,7 @@ internal class RendererGenerator(
                     is UrlLiteral -> static.append(encodeUrl(value.value))
                     is UrlProperty -> {
                         flush()
-                        val argument = urlArgument(value, match.groupValues[1], scope, location, name, path = true)
+                        val argument = urlArgument(value, match.groupValues[1], scope, location, path = true)
                         pieces.add("no.beint.thim.UrlEncoding.pathSegment(${argument.access})")
                     }
                 }
@@ -1091,7 +1096,7 @@ internal class RendererGenerator(
         appendPart(base)
         val query = url.queryParameters.map { parameter ->
             parameter to (parameter.value as? UrlProperty)
-                ?.let { urlArgument(it, parameter.name, scope, location, name, path = false) }
+                ?.let { urlArgument(it, parameter.name, scope, location, path = false) }
         }
         if (query.any { (_, argument) -> argument?.nullable == true }) {
             // An optional parameter decides at render time whether the ones after it start
@@ -1132,20 +1137,15 @@ internal class RendererGenerator(
         parameterName: String,
         scope: Scope,
         location: SourceLocation?,
-        name: String,
         path: Boolean,
     ): UrlArgument {
-        val resolved = scope.resolve(
-            value.path,
-            diagnosticContext(location, "THIM-PROPERTY-UNKNOWN", "th:$name"),
-            location,
-        )
+        val resolved = scope.resolve(value.path, location)
         requireDiagnostic(path.not() || !resolved.nullable, "THIM-URL-ARGUMENT-NULLABLE", location) {
             "URL path variable '$parameterName' cannot be nullable"
         }
         val typeName = resolved.type.declaration.qualifiedName?.asString()
         requireDiagnostic(
-            typeName !in setOf("no.beint.thim.SafeHtml", "no.beint.thim.TrustedUrl"),
+            typeName != "no.beint.thim.SafeHtml" && typeName != "no.beint.thim.TrustedUrl",
             "THIM-URL-ARGUMENT-TYPE",
             location
         ) {
@@ -1173,7 +1173,7 @@ internal class RendererGenerator(
             name in htmxMethodAttributes -> htmxMethodAttributes.getValue(name)
             else -> return
         }
-        routes.check(url.path, method, location, "th:$name", enumPathVariables(url, scope, location, name))
+        routes.check(url.path, method, location, "th:$name", enumPathVariables(url, scope, location))
     }
 
     /** Path variables bound to an enum property, mapped to the enum's constant names. */
@@ -1181,14 +1181,9 @@ internal class RendererGenerator(
         url: UrlExpression,
         scope: Scope,
         location: SourceLocation?,
-        name: String,
     ): Map<String, List<String>> = url.pathVariables.mapNotNull { variable ->
         val property = url.parameter(variable).value as? UrlProperty ?: return@mapNotNull null
-        val resolved = scope.resolve(
-            property.path,
-            diagnosticContext(location, "THIM-PROPERTY-UNKNOWN", "th:$name"),
-            location,
-        )
+        val resolved = scope.resolve(property.path, location)
         val declaration = resolved.type.declaration as? KSClassDeclaration ?: return@mapNotNull null
         if (declaration.classKind != ClassKind.ENUM_CLASS) return@mapNotNull null
         variable to declaration.declarations
@@ -1210,12 +1205,7 @@ internal class RendererGenerator(
     private fun iterableElement(type: KSType): KSType? {
         val candidates = sequenceOf(type) + (type.declaration as? KSClassDeclaration).orEmptySuperTypes()
         return candidates.firstOrNull {
-            it.declaration.qualifiedName?.asString() in setOf(
-                "kotlin.collections.Iterable", "kotlin.collections.Collection", "kotlin.collections.MutableCollection",
-                "kotlin.collections.List", "kotlin.collections.MutableList", "kotlin.collections.Set",
-                "kotlin.collections.MutableSet", "kotlin.Array", "java.lang.Iterable", "java.util.Collection",
-                "java.util.List", "java.util.Set",
-            )
+            it.declaration.qualifiedName?.asString() in iterableTypes
         }?.arguments?.firstOrNull()?.type?.resolve()
     }
 
@@ -1235,7 +1225,7 @@ internal class RendererGenerator(
             "$subject cannot render ${typeName?.substringAfterLast('.')}; prepare a String, number, Boolean, or enum on the page model"
         }
         requireDiagnostic(
-            typeName != null && typeName !in setOf("kotlin.Any", "java.lang.Object") && isPlatformScalar(typeName),
+            typeName != null && typeName != "kotlin.Any" && typeName != "java.lang.Object" && isPlatformScalar(typeName),
             "THIM-TEXT-TYPE",
             location,
         ) {
@@ -1245,14 +1235,7 @@ internal class RendererGenerator(
 
     private fun isMaterialized(type: KSType): Boolean {
         val candidates = sequenceOf(type) + (type.declaration as? KSClassDeclaration).orEmptySuperTypes()
-        return candidates.any {
-            it.declaration.qualifiedName?.asString() in setOf(
-                "kotlin.collections.Collection", "kotlin.collections.MutableCollection",
-                "kotlin.collections.List", "kotlin.collections.MutableList", "kotlin.collections.Set",
-                "kotlin.collections.MutableSet", "kotlin.Array", "java.util.Collection",
-                "java.util.List", "java.util.Set",
-            )
-        }
+        return candidates.any { it.declaration.qualifiedName?.asString() in materializedTypes }
     }
 
     private fun KSClassDeclaration?.orEmptySuperTypes(): Sequence<KSType> = this?.getAllSuperTypes() ?: emptySequence()
@@ -1424,7 +1407,7 @@ internal class RendererGenerator(
             return ResolvedPath(code, type, nullable)
         }
 
-        fun resolve(expression: PathExpression, context: String, location: SourceLocation?): ResolvedPath {
+        fun resolve(expression: PathExpression, location: SourceLocation?): ResolvedPath {
             val first = expression.segments.first()
             val bound = bindings[first.name]
             var code: String
@@ -1604,7 +1587,7 @@ internal class RendererGenerator(
 
         fun line(value: String = "") {
             flushStatic()
-            if (value.isNotBlank()) output.append("    ".repeat(depth)).append(value)
+            if (value.isNotBlank()) output.append(indentString(depth)).append(value)
             output.append('\n')
         }
 
@@ -1629,7 +1612,7 @@ internal class RendererGenerator(
         private fun flushStatic() {
             if (pending.isEmpty()) return
             val range = staticContent.append(pending.toString())
-            output.append("    ".repeat(depth))
+            output.append(indentString(depth))
                 .append("output.raw($holderName.STATIC, ")
                 .append(range.first)
                 .append(", ")
@@ -1646,18 +1629,19 @@ internal class RendererGenerator(
 
     private companion object {
         const val MAX_RENDER_PART_WEIGHT = 1200
+        val indents = Array(16) { "    ".repeat(it) }
 
-        fun Node.renderWeight(): Int = when (this) {
-            is RawNode -> 0
-            is ElementNode -> 1 + attributes.values.sumOf { expression ->
-                when {
-                    expression == null -> 0
-                    expression.trim().startsWith("#{") -> 12
-                    expression.trim().startsWith("@{") -> 8
-                    else -> 4
-                }
-            } + children.sumOf { it.renderWeight() }
-        }
+        fun indentString(depth: Int): String = if (depth in indents.indices) indents[depth] else "    ".repeat(depth)
+
+        val fieldElements = setOf("input", "textarea", "select")
+        val fieldConflictAttributes = listOf("id", "name", "th:id", "th:name", "th:value", "th:text", "th:utext", "value")
+        val materializedTypes = setOf(
+            "kotlin.collections.Collection", "kotlin.collections.MutableCollection",
+            "kotlin.collections.List", "kotlin.collections.MutableList", "kotlin.collections.Set",
+            "kotlin.collections.MutableSet", "kotlin.Array", "java.util.Collection",
+            "java.util.List", "java.util.Set",
+        )
+        val iterableTypes = materializedTypes + setOf("kotlin.collections.Iterable", "java.lang.Iterable")
 
         val objectMethods = setOf("class", "equals", "hashCode", "toString")
         val nonTextTypes = setOf(
@@ -1781,8 +1765,9 @@ internal class RendererGenerator(
     }
 }
 
-private fun KSType.isBoolean(): Boolean =
-    declaration.qualifiedName?.asString() in setOf("kotlin.Boolean", "java.lang.Boolean", "boolean")
+private val booleanTypeNames = setOf("kotlin.Boolean", "java.lang.Boolean", "boolean")
+
+private fun KSType.isBoolean(): Boolean = declaration.qualifiedName?.asString() in booleanTypeNames
 
 private fun KSType.isEnum(): Boolean =
     (declaration as? KSClassDeclaration)?.classKind == ClassKind.ENUM_CLASS

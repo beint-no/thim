@@ -2,7 +2,12 @@ package no.beint.thim.compiler
 
 /** Components are linked into the HTML tree; only their lexical scope survives until code generation. */
 internal class ComponentCatalog(templates: Map<String, List<Node>>, private val icons: Set<String> = emptySet()) {
-    private data class Definition(val template: String, val element: ElementNode, val slots: Map<String, ElementNode>)
+    private data class Definition(
+        val template: String,
+        val element: ElementNode,
+        val slots: Map<String, ElementNode>,
+        val strippedAttributes: LinkedHashMap<String, String?>,
+    )
 
     private val definitions = linkedMapOf<String, Definition>()
     private val used = mutableSetOf<String>()
@@ -35,7 +40,10 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
                         node.children.filterIsInstance<ElementNode>().forEach { checkSlotOutput(it, replacesChildren) }
                     }
                     if (slots.isNotEmpty()) checkSlotOutput(element, false)
-                    definitions[name] = Definition(template, element, slots)
+                    val strippedAttributes = LinkedHashMap(element.attributes)
+                    strippedAttributes.remove("th:component")
+                    strippedAttributes.remove("th:props")
+                    definitions[name] = Definition(template, element, slots, strippedAttributes)
                 }
             }
         }
@@ -89,13 +97,13 @@ internal class ComponentCatalog(templates: Map<String, List<Node>>, private val 
                 } else node.copy(children = node.children.mapTo(ArrayList(node.children.size), ::fill))
             }
         }
-        val attributes = LinkedHashMap(definition.element.attributes)
-        attributes.remove("th:component")
-        attributes.remove("th:props")
+        val attributes = LinkedHashMap(definition.strippedAttributes)
         val children = definition.element.children
         val root = definition.element.copy(attributes = attributes, children = children.mapTo(ArrayList(children.size), ::fill))
         used += name
-        return ElementNode("th:block", LinkedHashMap(call.attributes.filterKeys { it != "th:props" }), call.location,
+        val callAttributes = LinkedHashMap(call.attributes)
+        callAttributes.remove("th:props")
+        return ElementNode("th:block", callAttributes, call.location,
             call.attributeLocations, expandDefinition(definition.template, listOf(root), stack + name).toMutableList(),
             component = ComponentBinding(name, type, expression))
     }

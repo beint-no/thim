@@ -166,19 +166,17 @@ public abstract class ThimExtractExternalRoutes extends DefaultTask {
     private static void collectClassRoutes(ClassModel model, Map<String, List<String>> extracted) {
         var internalName = model.thisClass().asInternalName();
         if (extracted.containsKey(internalName)) return;
-        var rows = new ArrayList<String>();
-        inspectClassRoutes(model, rows);
-        extracted.put(internalName, rows);
+        extracted.put(internalName, inspectClassRoutes(model));
     }
 
     static void inspectClass(ClassModel model, Set<String> seenClasses, Set<String> rows) {
         if (!seenClasses.add(model.thisClass().asInternalName())) return;
-        inspectClassRoutes(model, rows);
+        rows.addAll(inspectClassRoutes(model));
     }
 
-    private static void inspectClassRoutes(ClassModel model, java.util.Collection<String> rows) {
-
-        var classPrefixes = classPrefixes(model);
+    private static List<String> inspectClassRoutes(ClassModel model) {
+        List<String> rows = null;
+        List<String> classPrefixes = null;
         for (var method : model.methods()) {
             if (method.flags().has(AccessFlag.SYNTHETIC) || method.flags().has(AccessFlag.BRIDGE)) continue;
             var annotationsAttr = method.findAttribute(Attributes.runtimeVisibleAnnotations());
@@ -192,6 +190,8 @@ public abstract class ThimExtractExternalRoutes extends DefaultTask {
                 var fixedMethods = MAPPING_ANNOTATIONS.get(descriptor);
                 if (fixedMethods == null) continue;
 
+                if (classPrefixes == null) classPrefixes = classPrefixes(model);
+                if (rows == null) rows = new ArrayList<>();
                 var httpMethods = fixedMethods.isEmpty() ? requestMethods(annotation) : fixedMethods;
                 var methodPaths = paths(annotation);
                 if (pathParams == null) {
@@ -214,6 +214,7 @@ public abstract class ThimExtractExternalRoutes extends DefaultTask {
                 }
             }
         }
+        return rows == null ? List.of() : rows;
     }
 
     private static List<String> classPrefixes(ClassModel model) {
@@ -361,16 +362,13 @@ public abstract class ThimExtractExternalRoutes extends DefaultTask {
         if (outer != null) {
             return outer + "." + classSig.className().replace('$', '.');
         }
-        return classSig.classDesc().descriptorString()
-                .replaceAll("^L|;$", "")
-                .replace('/', '.')
-                .replace('$', '.');
+        return rawTypeName(classSig.classDesc());
     }
 
-    private static String firstNonBlankString(Annotation annotation, String... names) {
-        var allowed = Set.of(names);
+    private static String firstNonBlankString(Annotation annotation, String first, String second) {
         for (var element : annotation.elements()) {
-            if (!allowed.contains(element.name().stringValue())) continue;
+            var name = element.name().stringValue();
+            if (!name.equals(first) && !name.equals(second)) continue;
             if (element.value() instanceof AnnotationValue.OfString str && !str.stringValue().isBlank()) {
                 return str.stringValue();
             }

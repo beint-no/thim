@@ -97,6 +97,36 @@ class MessageGeneratorTest {
     }
 
     @Test
+    fun `regional default locale takes precedence over language-only fallback`() {
+        val translations = mapOf("en-US" to "Color", "en" to "Colour")
+        for ((locale, word) in translations) {
+            Files.createDirectories(directory.resolve(locale))
+            Files.writeString(directory.resolve("$locale/theme.yaml"), "label: $word\n")
+        }
+        val catalog = MessageCatalog.load(directory, "en-US", listOf("en-US", "en"))
+        val generated = MessageGenerator(catalog).generate("example", "RegionalMessages")
+        val source = directory.resolve("RegionalMessages.java")
+        Files.writeString(source, generated)
+        val classes = Files.createDirectory(directory.resolve("regional-classes"))
+        val compiler = ToolProvider.getSystemJavaCompiler()
+        val diagnostics = StringWriter()
+        compiler.getStandardFileManager(null, null, null).use { files ->
+            val runtime = Path.of(CompiledMessage::class.java.protectionDomain.codeSource.location.toURI())
+            assertTrue(compiler.getTask(diagnostics, files, null,
+                listOf("-classpath", runtime.toString(), "-d", classes.toString()), null,
+                files.getJavaFileObjects(source)).call(), diagnostics.toString())
+        }
+        URLClassLoader(arrayOf(classes.toUri().toURL()), javaClass.classLoader).use { loader ->
+            val theme = loader.loadClass("example.RegionalMessages\$Theme")
+            val message = theme.getMethod("label").invoke(null) as CompiledMessage
+            assertEquals("Color", message.resolve(Locale.forLanguageTag("en-US")))
+            assertEquals("Colour", message.resolve(Locale.forLanguageTag("en")))
+            assertEquals("Colour", message.resolve(Locale.forLanguageTag("en-GB")))
+            assertEquals("Color", message.resolve(Locale.forLanguageTag("fr")))
+        }
+    }
+
+    @Test
     fun `generates compile-time references and resolution for argument-free messages`() {
         Files.createDirectories(directory.resolve("en"))
         Files.writeString(

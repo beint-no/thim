@@ -5,6 +5,10 @@ import java.util.Base64
 import javax.lang.model.SourceVersion
 
 internal class MessageGenerator(private val catalog: MessageCatalog) {
+    private val nonDefaultLocales = catalog.supportedLocales.filter { it != catalog.defaultLocale }
+    private val orderedLocales = listOf(catalog.defaultLocale) + nonDefaultLocales
+    private val localeIds = nonDefaultLocales.mapIndexed { index, locale -> locale to index + 1 }.toMap()
+
     fun generate(packageName: String, className: String): String {
         val definitions = catalog.definitions().toSortedMap()
         val groups = definitions.entries.groupBy { it.key.substringBefore('.') }.toSortedMap()
@@ -132,10 +136,11 @@ internal class MessageGenerator(private val catalog: MessageCatalog) {
     }
 
     private fun StringBuilder.appendLocaleResolver() {
-        val localized = catalog.supportedLocales.filter { it != catalog.defaultLocale }
-        val localeIds = localized.mapIndexed { index, locale -> locale to index + 1 }.toMap()
         val languages = localeIds.filterKeys { '-' !in it }
-        val regional = localeIds.filterKeys { '-' in it }
+        val regional = buildMap {
+            if ('-' in catalog.defaultLocale) put(catalog.defaultLocale, 0)
+            localeIds.forEach { (locale, id) -> if ('-' in locale) put(locale, id) }
+        }
         appendLine("    private static int messageLocale(java.util.Locale locale) {")
         appendLine("        java.util.Objects.requireNonNull(locale, \"locale\");")
         if (languages.isEmpty()) {
@@ -160,8 +165,7 @@ internal class MessageGenerator(private val catalog: MessageCatalog) {
     private fun StringBuilder.appendMessageMethod(name: String, definition: MessageDefinition) {
         val constant = definition.isConstant()
         if (constant) {
-            val locales = listOf(catalog.defaultLocale) + catalog.supportedLocales.filter { it != catalog.defaultLocale }
-            val values = locales.joinToString(", ") { locale ->
+            val values = orderedLocales.joinToString(", ") { locale ->
                 val pattern = definition.values.getValue(locale) as MessagePattern
                 val text = (pattern.parts.singleOrNull() as? MessageText)?.value.orEmpty()
                 "\"${javaString(text)}\""
@@ -192,10 +196,6 @@ internal class MessageGenerator(private val catalog: MessageCatalog) {
         if (localized.isEmpty()) {
             appendMessageValue(defaultValue, parameterNames, catalog.defaultLocale, "                ")
         } else {
-            val localeIds = catalog.supportedLocales
-                .filter { it != catalog.defaultLocale }
-                .mapIndexed { index, locale -> locale to index + 1 }
-                .toMap()
             appendLine("                switch (messageLocale(locale)) {")
             localized.forEach { (locale, value) ->
                 appendLine("                    case ${localeIds.getValue(locale)} -> {")
