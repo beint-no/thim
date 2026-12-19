@@ -383,14 +383,14 @@ private class ThimProcessor(
             Files.isDirectory(templatesDirectory) ||
                 (!Files.exists(templatesDirectory) && Files.isDirectory(messagesDirectory)),
         ) { "Template directory does not exist: $templatesDirectory" }
-        require(generatedPackage.matches(Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*"))) {
+        require(generatedPackage.matches(packageNamePattern)) {
             "Invalid generated package '$generatedPackage'"
         }
-        require(registryName.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "Invalid registry name '$registryName'" }
-        require(routesName.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "Invalid routes name '$routesName'" }
-        require(messagesName.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "Invalid messages name '$messagesName'" }
+        require(registryName.matches(identifierPattern)) { "Invalid registry name '$registryName'" }
+        require(routesName.matches(identifierPattern)) { "Invalid routes name '$routesName'" }
+        require(messagesName.matches(identifierPattern)) { "Invalid messages name '$messagesName'" }
         modelPackages.forEach { modelPackage ->
-            require(modelPackage.matches(Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*"))) {
+            require(modelPackage.matches(packageNamePattern)) {
                 "Invalid model package '$modelPackage'"
             }
         }
@@ -410,6 +410,8 @@ private class ThimProcessor(
     private companion object {
         /** Generated renderer source files per module; see [generate]. */
         const val RENDERER_FILES = 32
+        val packageNamePattern = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*")
+        val identifierPattern = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
         fun conventionalModelName(templateName: String): String = templateName
             .split(NON_ALPHANUMERIC)

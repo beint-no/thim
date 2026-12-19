@@ -17,8 +17,6 @@ public final class PluralRules {
         Objects.requireNonNull(language);
         Objects.requireNonNull(country);
         if (value < 0 && value != Long.MIN_VALUE) value = -value;
-        var mod10 = Math.abs(value % 10);
-        var mod100 = Math.abs(value % 100);
         return switch (language) {
             case "fr" -> {
                 if (value == 0 || value == 1) yield "one";
@@ -36,7 +34,7 @@ public final class PluralRules {
                 if (value != 0 && value % 1_000_000 == 0) yield "many";
                 yield "other";
             }
-            case "is" -> mod10 == 1 && mod100 != 11 ? "one" : "other";
+            case "is" -> Math.abs(value % 10) == 1 && Math.abs(value % 100) != 11 ? "one" : "other";
             case "cs", "sk" -> {
                 if (value == 1) yield "one";
                 if (value >= 2 && value <= 4) yield "few";
@@ -44,32 +42,41 @@ public final class PluralRules {
             }
             case "pl" -> {
                 if (value == 1) yield "one";
+                var mod10 = Math.abs(value % 10);
+                var mod100 = Math.abs(value % 100);
                 if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) yield "few";
                 if (value != 1 && (mod10 <= 1 || mod10 >= 5 || mod100 >= 12 && mod100 <= 14)) yield "many";
                 yield "other";
             }
             case "ro" -> {
                 if (value == 1) yield "one";
+                var mod100 = Math.abs(value % 100);
                 if (value == 0 || value != 1 && mod100 >= 1 && mod100 <= 19) yield "few";
                 yield "other";
             }
-            case "sl" -> switch ((int) mod100) {
+            case "sl" -> switch ((int) Math.abs(value % 100)) {
                 case 1 -> "one";
                 case 2 -> "two";
                 case 3, 4 -> "few";
                 default -> "other";
             };
             case "bs", "hr", "sr" -> {
+                var mod10 = Math.abs(value % 10);
+                var mod100 = Math.abs(value % 100);
                 if (mod10 == 1 && mod100 != 11) yield "one";
                 if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) yield "few";
                 yield "other";
             }
             case "lv" -> {
+                var mod10 = Math.abs(value % 10);
+                var mod100 = Math.abs(value % 100);
                 if (mod10 == 0 || mod100 >= 11 && mod100 <= 19) yield "zero";
                 if (mod10 == 1 && mod100 != 11) yield "one";
                 yield "other";
             }
             case "lt" -> {
+                var mod10 = Math.abs(value % 10);
+                var mod100 = Math.abs(value % 100);
                 if (mod10 == 1 && !(mod100 >= 11 && mod100 <= 19)) yield "one";
                 if (mod10 >= 2 && mod10 <= 9 && !(mod100 >= 11 && mod100 <= 19)) yield "few";
                 yield "other";

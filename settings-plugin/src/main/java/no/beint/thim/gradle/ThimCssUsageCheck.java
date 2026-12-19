@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -141,16 +142,13 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
 
         var usage = scanUsage(sortedFiles(getUsageFiles().getFiles()));
 
-        var exactClasses = new TreeSet<>(usage.tokens());
-        exactClasses.addAll(getRuntimeClasses().get());
-        for (var file : getRuntimeClassFiles().getFiles()) {
-            if (file.isFile()) exactClasses.addAll(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
-        }
-        var allRuntimeClasses = new TreeSet<>(getRuntimeClasses().get());
+        var allRuntimeClasses = new HashSet<>(getRuntimeClasses().get());
         for (var file : getRuntimeClassFiles().getFiles()) {
             if (file.isFile()) allRuntimeClasses.addAll(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
         }
-        var exactIds = new TreeSet<>(usage.idTokens());
+        var exactClasses = new HashSet<>(usage.tokens());
+        exactClasses.addAll(allRuntimeClasses);
+        var exactIds = new HashSet<>(usage.idTokens());
         exactIds.addAll(usage.tokens());
         exactIds.addAll(getRuntimeIds().get());
         for (var manifest : manifests) {
@@ -248,7 +246,7 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
             Set<String> allRuntimeClasses,
             List<ThimCssModuleManifest.ModuleManifest> manifests
     ) {
-        var allKnownFirstParty = new TreeSet<>(buildFirstPartyClasses);
+        var allKnownFirstParty = new HashSet<>(buildFirstPartyClasses);
         for (var manifest : manifests) {
             allKnownFirstParty.addAll(manifest.localCssClasses());
         }
@@ -257,7 +255,7 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
         for (var manifest : manifests) {
             if (!manifest.failOnUnstyledCss() && manifest.checkedCssClassPrefixes().isEmpty()) continue;
 
-            var known = new TreeSet<String>();
+            var known = new HashSet<String>();
             if (manifest.failOnUnstyledCss()) {
                 var hasModuleCss = !manifest.localCssClasses().isEmpty() || !manifest.externalCssClasses().isEmpty();
                 if (hasModuleCss) {
@@ -373,13 +371,13 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
             var preludeStart = index;
             var parenDepth = 0;
             var bracketDepth = 0;
-            Character quote = null;
+            char quote = 0;
             while (index < end) {
                 var ch = css.charAt(index);
-                if (quote != null) {
+                if (quote != 0) {
                     if (ch == '\\' && index + 1 < end) index += 2;
                     else {
-                        if (ch == quote) quote = null;
+                        if (ch == quote) quote = 0;
                         index++;
                     }
                     continue;
@@ -512,14 +510,14 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     private static void extractSelectors(String prelude, CssAccumulator acc) {
         var index = 0;
         var length = prelude.length();
-        Character quote = null;
+        char quote = 0;
         var bracketDepth = 0;
         while (index < length) {
             var ch = prelude.charAt(index);
-            if (quote != null) {
+            if (quote != 0) {
                 if (ch == '\\' && index + 1 < length) index += 2;
                 else {
-                    if (ch == quote) quote = null;
+                    if (ch == quote) quote = 0;
                     index++;
                 }
                 continue;
@@ -567,10 +565,10 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     static void collectVarReferences(String source, Set<String> varRefs, Set<String> varPrefixes) {
         var length = source.length();
         var index = 0;
-        Character quote = null;
+        char quote = 0;
         while (index < length) {
             var ch = source.charAt(index);
-            if (quote == null) {
+            if (quote == 0) {
                 if (source.startsWith("<!--", index)) {
                     var end = source.indexOf("-->", index + 4);
                     index = end < 0 ? length : end + 3;
@@ -597,7 +595,7 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
                     continue;
                 }
                 if (ch == quote) {
-                    quote = null;
+                    quote = 0;
                     index++;
                     continue;
                 }
@@ -686,22 +684,21 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
                 index++;
                 continue;
             }
-            var literal = new StringBuilder();
-            index++;
+            var start = ++index;
+            var end = source.length();
             while (index < source.length()) {
                 var character = source.charAt(index);
                 if (character == '\\' && index + 1 < source.length()) {
-                    literal.append(character).append(source.charAt(index + 1));
                     index += 2;
                 } else if (character == quote) {
+                    end = index;
                     index++;
                     break;
                 } else {
-                    literal.append(character);
                     index++;
                 }
             }
-            addLiteral(literal.toString(), tokens, prefixes, idTokens, idPrefixes);
+            addLiteral(source.substring(start, end), tokens, prefixes, idTokens, idPrefixes);
         }
         return new Usage(tokens, prefixes);
     }
@@ -744,15 +741,15 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
             var start = index + 2;
             index = start;
             var depth = 1;
-            Character quote = null;
+            char quote = 0;
             while (index < literal.length() && depth > 0) {
                 var character = literal.charAt(index);
-                if (quote != null) {
+                if (quote != 0) {
                     if (character == '\\' && index + 1 < literal.length()) {
                         index += 2;
                         continue;
                     }
-                    if (character == quote) quote = null;
+                    if (character == quote) quote = 0;
                 } else if (character == '\"' || character == '\'' || character == '`') {
                     quote = character;
                 } else if (character == '{') {
@@ -884,14 +881,18 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     static List<Integer> importantLines(String css) {
         var lines = new ArrayList<Integer>();
         var line = 1;
-        Character quote = null;
+        char quote = 0;
         var index = 0;
         while (index < css.length()) {
             var ch = css.charAt(index);
             if (ch == '\n') line++;
-            if (quote != null) {
-                if (ch == '\\') index++;
-                else if (ch == quote) quote = null;
+            if (quote != 0) {
+                if (ch == '\\' && index + 1 < css.length()) {
+                    if (css.charAt(index + 1) == '\n') line++;
+                    index += 2;
+                    continue;
+                }
+                if (ch == quote) quote = 0;
                 index++;
             } else if (css.startsWith("/*", index)) {
                 var end = css.indexOf("*/", index + 2);
@@ -918,16 +919,16 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
         if (!text.contains("/*")) return text;
         var out = new StringBuilder(text.length());
         var index = 0;
-        Character quote = null;
+        char quote = 0;
         while (index < text.length()) {
             var ch = text.charAt(index);
-            if (quote != null) {
+            if (quote != 0) {
                 out.append(ch);
                 if (ch == '\\' && index + 1 < text.length()) {
                     out.append(text.charAt(index + 1));
                     index += 2;
                 } else {
-                    if (ch == quote) quote = null;
+                    if (ch == quote) quote = 0;
                     index++;
                 }
             } else if (text.startsWith("/*", index)) {
@@ -943,13 +944,13 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     }
 
     private static int indexOfTopLevelColon(String text) {
-        Character quote = null;
+        char quote = 0;
         var parenDepth = 0;
         for (var i = 0; i < text.length(); i++) {
             var ch = text.charAt(i);
-            if (quote != null) {
+            if (quote != 0) {
                 if (ch == '\\' && i + 1 < text.length()) i++;
-                else if (ch == quote) quote = null;
+                else if (ch == quote) quote = 0;
             } else if (ch == '"' || ch == '\'') {
                 quote = ch;
             } else if (ch == '(') {
@@ -966,13 +967,13 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     private static int findMatchingBrace(String css, int start, int end) {
         var depth = 1;
         var index = start;
-        Character quote = null;
+        char quote = 0;
         while (index < end) {
             var ch = css.charAt(index);
-            if (quote != null) {
+            if (quote != 0) {
                 if (ch == '\\' && index + 1 < end) index += 2;
                 else {
-                    if (ch == quote) quote = null;
+                    if (ch == quote) quote = 0;
                     index++;
                 }
                 continue;
@@ -1015,7 +1016,7 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
     }
 
     private static boolean dynamicPrefix(String token) {
-        return token.length() >= 5 && token.endsWith("-") && token.chars().filter(character -> character == '-').count() >= 2;
+        return token.length() >= 5 && token.endsWith("-") && token.indexOf('-') < token.length() - 1;
     }
 
     private static boolean classStart(String source, int index) {
@@ -1043,6 +1044,9 @@ public abstract class ThimCssUsageCheck extends DefaultTask {
                 while (hex < source.length() && hex - index <= 6 && hexDigit(source.charAt(hex))) hex++;
                 if (hex > index + 1) {
                     var codePoint = Integer.parseInt(source.substring(index + 1, hex), 16);
+                    if (codePoint == 0 || !Character.isValidCodePoint(codePoint) || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
+                        codePoint = 0xFFFD;
+                    }
                     value.appendCodePoint(codePoint);
                     index = hex < source.length() && Character.isWhitespace(source.charAt(hex)) ? hex + 1 : hex;
                 } else {

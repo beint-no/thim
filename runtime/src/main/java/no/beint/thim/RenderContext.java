@@ -20,7 +20,7 @@ public record RenderContext(Locale locale, String contextPath, RequestDataValues
      * {@code /}) get the context path prepended, matching {@code @{/...}} URLs.
      */
     public String resolveUrl(String url) {
-        if (url.startsWith("/") && !url.startsWith("//")) {
+        if (url.startsWith("/") && !contextPath.isEmpty() && !url.startsWith("//")) {
             return contextPath + url;
         }
         return url;

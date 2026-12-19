@@ -23,7 +23,12 @@ public final class FormErrors {
     }
 
     public boolean hasErrors(String field) {
-        return errors.stream().anyMatch(error -> error.field().equals(field));
+        for (var error : errors) {
+            if (error.field().equals(field)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public List<FieldError> all() {

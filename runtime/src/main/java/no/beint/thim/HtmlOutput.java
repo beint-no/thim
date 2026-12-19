@@ -57,8 +57,43 @@ public final class HtmlOutput {
         if (value == null) {
             return;
         }
-        var bytes = value.value().getBytes(StandardCharsets.UTF_8);
-        raw(bytes, 0, bytes.length);
+        var html = value.value();
+        var buf = buffer;
+        var limit = buf.length;
+        var pos = position;
+        var length = html.length();
+        for (var index = 0; index < length; index++) {
+            var character = html.charAt(index);
+            if (character < 0x80) {
+                if (pos == limit) {
+                    position = pos;
+                    flushBuffer();
+                    pos = 0;
+                }
+                buf[pos++] = (byte) character;
+            } else {
+                position = pos;
+                if (character < 0x800) {
+                    byteValue(0xc0 | character >> 6);
+                    byteValue(0x80 | character & 0x3f);
+                } else if (Character.isHighSurrogate(character) && index + 1 < length
+                        && Character.isLowSurrogate(html.charAt(index + 1))) {
+                    var codePoint = Character.toCodePoint(character, html.charAt(++index));
+                    byteValue(0xf0 | codePoint >> 18);
+                    byteValue(0x80 | codePoint >> 12 & 0x3f);
+                    byteValue(0x80 | codePoint >> 6 & 0x3f);
+                    byteValue(0x80 | codePoint & 0x3f);
+                } else if (Character.isSurrogate(character)) {
+                    byteValue('?');
+                } else {
+                    byteValue(0xe0 | character >> 12);
+                    byteValue(0x80 | character >> 6 & 0x3f);
+                    byteValue(0x80 | character & 0x3f);
+                }
+                pos = position;
+            }
+        }
+        position = pos;
     }
 
     public void text(boolean value) throws IOException {
@@ -114,8 +149,23 @@ public final class HtmlOutput {
         if (value == null) {
             return;
         }
-        for (var index = 0; index < value.length(); index++) {
+        var buf = buffer;
+        var limit = buf.length;
+        var pos = position;
+        var length = value.length();
+        for (var index = 0; index < length; index++) {
             var character = value.charAt(index);
+            if (character < 0x80 && (character > '>'
+                    || (character != '&' && character != '\'' && character != '>' && character != '<' && character != '"'))) {
+                if (pos == limit) {
+                    position = pos;
+                    flushBuffer();
+                    pos = 0;
+                }
+                buf[pos++] = (byte) character;
+                continue;
+            }
+            position = pos;
             switch (character) {
                 case '&' -> raw(AMPERSAND, 0, AMPERSAND.length);
                 case '\'' -> raw(APOSTROPHE, 0, APOSTROPHE.length);
@@ -123,12 +173,10 @@ public final class HtmlOutput {
                 case '<' -> raw(LESS_THAN, 0, LESS_THAN.length);
                 case '"' -> raw(QUOTATION_MARK, 0, QUOTATION_MARK.length);
                 default -> {
-                    if (character < 0x80) {
-                        byteValue(character);
-                    } else if (character < 0x800) {
+                    if (character < 0x800) {
                         byteValue(0xc0 | character >> 6);
                         byteValue(0x80 | character & 0x3f);
-                    } else if (Character.isHighSurrogate(character) && index + 1 < value.length()
+                    } else if (Character.isHighSurrogate(character) && index + 1 < length
                             && Character.isLowSurrogate(value.charAt(index + 1))) {
                         var codePoint = Character.toCodePoint(character, value.charAt(++index));
                         byteValue(0xf0 | codePoint >> 18);
@@ -144,7 +192,9 @@ public final class HtmlOutput {
                     }
                 }
             }
+            pos = position;
         }
+        position = pos;
     }
 
     public void flush() throws IOException {

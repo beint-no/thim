@@ -14,8 +14,12 @@ public final class ThimForms {
     private ThimForms() {}
 
     public static FormErrors errors(BindingResult binding) {
-        var errors = new ArrayList<FieldError>();
-        for (var error : binding.getFieldErrors()) {
+        var fieldErrors = binding.getFieldErrors();
+        if (fieldErrors.isEmpty()) {
+            return FormErrors.NONE;
+        }
+        var errors = new ArrayList<FieldError>(fieldErrors.size());
+        for (var error : fieldErrors) {
             var rejected = error.getRejectedValue();
             var message = error.getDefaultMessage();
             errors.add(new FieldError(
@@ -24,6 +28,6 @@ public final class ThimForms {
                     rejected == null ? null : rejected.toString()
             ));
         }
-        return errors.isEmpty() ? FormErrors.NONE : new FormErrors(errors);
+        return new FormErrors(errors);
     }
 }

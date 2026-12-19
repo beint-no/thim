@@ -123,14 +123,14 @@ internal class TemplateParser(
     }
 
     private fun tagEnd(start: Int): Int {
-        var quote: Char? = null
+        var quote = '\u0000'
         for (position in start + 1 until source.length) {
             val character = source[position]
-            if (quote == null && (character == '"' || character == '\'')) {
+            if (quote == '\u0000' && (character == '"' || character == '\'')) {
                 quote = character
             } else if (quote == character) {
-                quote = null
-            } else if (quote == null && character == '>') {
+                quote = '\u0000'
+            } else if (quote == '\u0000' && character == '>') {
                 return position
             }
         }
@@ -144,7 +144,7 @@ internal class TemplateParser(
         while (position < content.length && !content[position].isWhitespace()) position++
         val name = content.substring(nameStart, position).lowercase()
         val elementLocation = location(contentOffset + nameStart)
-        requireDiagnostic(name.matches(namePattern), "THIM-HTML-ELEMENT", elementLocation) {
+        requireDiagnostic(isValidElementName(name), "THIM-HTML-ELEMENT", elementLocation) {
             "invalid element name '$name'"
         }
 
@@ -157,7 +157,7 @@ internal class TemplateParser(
             while (position < content.length && !content[position].isWhitespace() && content[position] != '=') position++
             val attributeName = content.substring(attributeStart, position)
             val attributeLocation = location(contentOffset + attributeStart)
-            requireDiagnostic(attributeName.matches(attributePattern), "THIM-HTML-ATTRIBUTE", attributeLocation) {
+            requireDiagnostic(isValidAttributeName(attributeName), "THIM-HTML-ATTRIBUTE", attributeLocation) {
                 "invalid attribute '$attributeName'"
             }
             requireDiagnostic(attributeName !in attributes, "THIM-HTML-DUPLICATE-ATTRIBUTE", attributeLocation) {
@@ -168,7 +168,7 @@ internal class TemplateParser(
             if (position < content.length && content[position] == '=') {
                 position++
                 while (position < content.length && content[position].isWhitespace()) position++
-                requireDiagnostic(position < content.length && content[position] in charArrayOf('"', '\''), "THIM-HTML-ATTRIBUTE-QUOTE", attributeLocation) {
+                requireDiagnostic(position < content.length && (content[position] == '"' || content[position] == '\''), "THIM-HTML-ATTRIBUTE-QUOTE", attributeLocation) {
                     "'$attributeName' must use a quoted value"
                 }
                 val quote = content[position++]
@@ -221,8 +221,24 @@ internal class TemplateParser(
             "section", "table", "ul",
         )
 
-        val namePattern = Regex("[a-z][a-z0-9:._-]*")
-        val attributePattern = Regex("[^\\s=<>]+")
+        fun isValidElementName(name: String): Boolean {
+            if (name.isEmpty() || name[0] !in 'a'..'z') return false
+            for (i in 1 until name.length) {
+                val c = name[i]
+                if (c !in 'a'..'z' && c !in '0'..'9' && c != ':' && c != '.' && c != '_' && c != '-') return false
+            }
+            return true
+        }
+
+        fun isValidAttributeName(name: String): Boolean {
+            if (name.isEmpty()) return false
+            for (i in name.indices) {
+                val c = name[i]
+                if (c == '<' || c == '>' || c == '=' || c.isWhitespace()) return false
+            }
+            return true
+        }
+
         val optionalEndElements = setOf("li", "dt", "dd", "p", "rt", "rp", "optgroup", "option", "thead", "tbody", "tfoot", "tr", "th", "td")
         val voidElements = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
     }
